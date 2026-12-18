@@ -1,0 +1,192 @@
+use sprite_example::{
+    catalog::Catalog,
+    game::{Controls, State},
+    world::{WORLD_H, WORLD_W, World},
+};
+use std::{collections::VecDeque, path::Path};
+fn setup() -> (Catalog, World) {
+    let c = Catalog::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("sprites")).unwrap();
+    let w = World::new(&c);
+    (c, w)
+}
+#[test]
+fn every_quest_target_is_reachable_from_spawn() {
+    let (_, w) = setup();
+    let state = State::new(w.herbs.len());
+    let cols = (WORLD_W / 8.) as usize;
+    let rows = (WORLD_H / 8.) as usize;
+    let mut seen = vec![false; cols * rows];
+    let start = (state.x as usize / 8, state.y as usize / 8);
+    let mut queue = VecDeque::from([start]);
+    seen[start.1 * cols + start.0] = true;
+    while let Some((x, y)) = queue.pop_front() {
+        for (dx, dy) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+            let (nx, ny) = (x as isize + dx, y as isize + dy);
+            if nx < 0 || ny < 0 || nx >= cols as isize || ny >= rows as isize {
+                continue;
+            }
+            let (nx, ny) = (nx as usize, ny as usize);
+            let i = ny * cols + nx;
+            if !seen[i]
+                && w.can_stand(nx as f32 * 8., ny as f32 * 8.)
+                && w.can_stand(
+                    x as f32 * 8. + dx as f32 * 4.,
+                    y as f32 * 8. + dy as f32 * 4.,
+                )
+            {
+                seen[i] = true;
+                queue.push_back((nx, ny));
+            }
+        }
+    }
+    for &(tx, ty) in w.herbs.iter().chain(std::iter::once(&w.chest)) {
+        assert!(
+            seen.iter().enumerate().any(|(i, &reachable)| reachable
+                && ((i % cols) as f32 * 8. - tx).hypot((i / cols) as f32 * 8. - ty) < 24.),
+            "Unreachable quest target {tx},{ty}"
+        );
+    }
+}
+#[test]
+fn collect_then_deliver_and_pause() {
+    let (_, w) = setup();
+    let mut s = State::new(w.herbs.len());
+    s.x = w.chest.0;
+    s.y = w.chest.1;
+    s.tick(
+        0.,
+        Controls {
+            interact: true,
+            ..Default::default()
+        },
+        &w,
+    );
+    assert!(!s.complete);
+    for &(x, y) in &w.herbs {
+        s.x = x;
+        s.y = y;
+        s.tick(
+            0.,
+            Controls {
+                interact: true,
+                ..Default::default()
+            },
+            &w,
+        );
+    }
+    assert_eq!(s.count(), 6);
+    s.tick(
+        0.,
+        Controls {
+            interact: true,
+            ..Default::default()
+        },
+        &w,
+    );
+    assert_eq!(s.count(), 6);
+    s.x = w.chest.0;
+    s.y = w.chest.1;
+    s.tick(
+        0.,
+        Controls {
+            interact: true,
+            ..Default::default()
+        },
+        &w,
+    );
+    assert!(s.complete);
+    s.tick(
+        0.,
+        Controls {
+            pause: true,
+            ..Default::default()
+        },
+        &w,
+    );
+    let x = s.x;
+    let time = s.time;
+    s.tick(
+        0.1,
+        Controls {
+            x: 1.,
+            ..Default::default()
+        },
+        &w,
+    );
+    assert_eq!(s.x, x);
+    assert_eq!(s.time, time);
+}
+#[test]
+fn all_decorative_regions_contain_visible_pixels() {
+    let (c, _) = setup();
+    for sprite in c
+        .crops
+        .iter()
+        .chain(&c.trees)
+        .chain(&c.houses)
+        .chain(&c.chest)
+    {
+        let tex = c.store.texture(sprite.texture);
+        let r = sprite.region;
+        assert!(
+            (r.y..r.y + r.height)
+                .any(|y| (r.x..r.x + r.width).any(|x| tex.pixels[y * tex.width + x] >> 24 > 0)),
+            "Empty sprite region {r:?}"
+        );
+    }
+}
+#[test]
+fn water_blocks_but_bridge_allows_crossing() {
+    let (_, w) = setup();
+    assert!(!w.can_stand(736., 304.));
+    assert!(w.can_stand(736., 352.));
+}
+
+#[test]
+fn settings_freeze_and_do_not_trigger_interactions() {
+    let (_, w) = setup();
+    let mut s = State::new(w.herbs.len());
+    (s.x, s.y) = w.herbs[0];
+    s.tick(
+        0.1,
+        Controls {
+            settings: true,
+            ..Default::default()
+        },
+        &w,
+    );
+    s.tick(
+        0.1,
+        Controls {
+            toggle: true,
+            interact: true,
+            x: 1.,
+            ..Default::default()
+        },
+        &w,
+    );
+    assert!(!s.show_fps);
+    assert_eq!(s.count(), 0);
+    assert_eq!(s.time, 0.);
+    assert_eq!((s.x, s.y), w.herbs[0]);
+    s.tick(
+        0.1,
+        Controls {
+            settings: true,
+            ..Default::default()
+        },
+        &w,
+    );
+    assert_eq!(s.menu, None);
+}
+#[test]
+fn herbs_stay_clear_of_crop_beds_and_solid_tiles() {
+    let (_, w) = setup();
+    for &(x, y) in &w.herbs {
+        assert!(w.can_stand(x, y), "blocked herb {x} {y}");
+        assert!(
+            w.tiles[y as usize / 16 * sprite_example::world::COLS + x as usize / 16]
+                != sprite_example::world::Ground::Soil
+        );
+    }
+}

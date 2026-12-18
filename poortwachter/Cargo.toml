@@ -1,0 +1,11 @@
+[package]
+name = "poortwachter"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+veyra = { path = "../../veyra" }
+sprite_example = { path = "../sprite_example" }
+
+[dev-dependencies]
+png = "0.18.1"

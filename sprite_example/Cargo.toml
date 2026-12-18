@@ -1,0 +1,8 @@
+[package]
+name = "sprite_example"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+png = "0.18.1"
+veyra = { path = "../../veyra" }

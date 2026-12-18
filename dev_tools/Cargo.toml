@@ -1,0 +1,8 @@
+[package]
+name = "dev_tools"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+imgui = "0.12"
+veyra = { path = "../../veyra" }
