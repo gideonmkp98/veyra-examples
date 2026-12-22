@@ -260,12 +260,16 @@ impl Scene<Session> for Screen {
             prefs.smooth,
             prefs.run,
             prefs.map,
+            prefs.dutch,
+            prefs.large_ui,
             prefs.options.target_fps,
         ) != (
             current.show_fps,
             current.smooth_camera,
             current.auto_run,
             current.minimap,
+            current.strings.locale() == "nl",
+            current.large_ui,
             current.fps_cap,
         ) {
             prefs.capture(current);

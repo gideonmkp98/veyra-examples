@@ -1,3 +1,4 @@
+mod effects;
 mod menus;
 mod session;
 mod storage;
@@ -20,7 +21,7 @@ use veyra::{
     Animator, Camera2D, Canvas, Circle, Color, Game, Input, InputMap, PixelViewport, SpriteDraw,
     Vec2,
 };
-const SETTINGS: usize = 5;
+const SETTINGS: usize = 7;
 const FPS_LIMITS: [Option<u32>; 8] = [
     Some(30),
     Some(60),
@@ -81,6 +82,9 @@ pub struct State {
     started: bool,
     performance: Option<Performance>,
     cue: Option<Cue>,
+    sparks: veyra::ParticleEmitter,
+    strings: veyra::Localization,
+    large_ui: bool,
     caught: usize,
     farm: Farm,
     // Seconds until a bite, then a short negative interval to reel in.
@@ -122,6 +126,9 @@ impl State {
             started: false,
             performance: None,
             cue: None,
+            sparks: effects::sparks(),
+            strings: menus::translations(),
+            large_ui: false,
             caught: 0,
             farm: Farm::new(),
             bite: None,
@@ -265,6 +272,11 @@ impl State {
                     1 => self.smooth_camera = !self.smooth_camera,
                     2 => self.auto_run = !self.auto_run,
                     3 => self.minimap = !self.minimap,
+                    4 => {
+                        let next = if self.strings.locale() == "nl" { "en" } else { "nl" };
+                        self.strings.set_locale(next);
+                    }
+                    5 => self.large_ui = !self.large_ui,
                     _ => {
                         let cap = self.fps_cap.unwrap_or(u32::MAX);
                         self.fps_cap = if c.adjust < 0 {
@@ -320,6 +332,7 @@ impl State {
             0.
         };
         self.time += dt;
+        self.sparks.update(dt);
         self.clock.update(dt);
         self.calendar.update(self.clock.delta());
         self.farm.grow(self.clock.delta());
@@ -337,7 +350,7 @@ impl State {
                 } else if remaining > 0. {
                     "TOO SOON"
                 } else {
-                    self.cue = Some(Cue::Fish);
+                    self.collect(Cue::Fish, (PIER.0, PIER.1 + 23.));
                     self.caught += 1;
                     self.farm.fish += 1;
                     if self.caught == 4 {
@@ -361,7 +374,7 @@ impl State {
         if let Some(i) = self.mining {
             self.animation.update(dt);
             if self.animation.elapsed() >= w.mining_duration {
-                self.cue = Some(Cue::Crystal);
+                self.collect(Cue::Crystal, CRYSTALS[i]);
                 self.mined[i] = true;
                 self.farm.crystals += 1;
                 self.mining = None;
@@ -437,7 +450,7 @@ impl State {
                 .find(|(_, p)| self.near(**p, 24.))
                 .map(|(i, _)| i)
             {
-                self.cue = Some(Cue::Herb);
+                self.collect(Cue::Herb, w.herbs[i]);
                 self.gathered[i] = true;
                 self.notice = if self.count() == w.herbs.len() {
                     "ALL HERBS FOUND / RETURN TO THE VILLAGE CHEST"
@@ -473,6 +486,7 @@ pub struct Village {
     frame: Canvas,
     viewport: Option<PixelViewport>,
     queue: Vec<SpriteDraw>,
+    lighting: veyra::Lighting2D,
     stats: veyra::FrameStats,
     fps: f32,
     sample_load: Option<usize>,
@@ -526,6 +540,7 @@ impl Village {
             frame: Canvas::new(renderer::WIDTH, renderer::HEIGHT),
             viewport: None,
             queue: Vec::new(),
+            lighting: veyra::Lighting2D::default(),
             stats: veyra::FrameStats::default(),
             fps: 0.,
             sample_load: None,
@@ -628,18 +643,8 @@ impl Village {
         self.frame
             .draw_sprites_sorted(&self.catalog.store, &mut self.queue, offset);
         if self.state.title.is_none() {
-            let hour = self.state.calendar.day_fraction() as f32 * 24.;
-            let night = ((hour - 12.).abs() - 5.).clamp(0., 3.) / 3.;
-            if night > 0. {
-                let frame = &mut self.frame;
-                frame.fill_rect(
-                    0.,
-                    0.,
-                    frame.width as f32,
-                    frame.height as f32,
-                    Color::hex(0x102352).with_alpha((night * 142.) as u8),
-                );
-            }
+            self.light_world(&camera);
+            self.state.sparks.draw(&mut self.frame, Some(&camera));
             self.markers(cam);
             if !self.state.farm.open() {
                 self.overlay();
@@ -838,7 +843,7 @@ impl Village {
             hint
         };
         if !message.is_empty() {
-            let message = controls::hint(&self.actions, message);
+            let message = controls::hint(&self.actions, s.strings.text(message));
             let width = message.len() as f32 * 6. + 24.;
             let x = (right - width) / 2.;
             ui::badge(c, x, bottom - 33., width, 23.);
@@ -1124,7 +1129,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert_eq!(game.state.menu, Some(4));
+        assert_eq!(game.state.menu, Some(SETTINGS - 1));
         for (adjust, expected) in [
             (1, Some(90)),
             (-1, Some(60)),
@@ -1299,7 +1304,7 @@ mod tests {
             let before = game.state.auto_run;
             let mut ctl = Controls::default();
             game.menu_click(
-                scaled(ui::settings(&game.frame)[2].bounds.center()),
+                scaled(ui::settings(&game.frame, &game.menus.ui)[2].bounds.center()),
                 &mut ctl,
             );
             game.state.tick(0., ctl, &game.world);
@@ -1355,6 +1360,15 @@ mod tests {
         };
         s.tick(0., interact(), &game.world);
         assert_eq!(s.cue, Some(Cue::Herb));
+        assert_eq!(s.sparks.particles().len(), 14);
+        s.paused = true;
+        s.tick(0.1, Controls::default(), &game.world);
+        assert_eq!(s.sparks.particles()[0].age, 0.);
+        s.paused = false;
+        for _ in 0..7 {
+            s.tick(0.1, Controls::default(), &game.world);
+        }
+        assert!(s.sparks.particles().is_empty());
         s.tick(0., Controls::default(), &game.world);
         assert_eq!(s.cue, None);
     }

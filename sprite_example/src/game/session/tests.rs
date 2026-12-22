@@ -157,9 +157,36 @@ fn preferences_restore_window_keys_and_gameplay() {
         assert_eq!(prefs.options.music_volume, 0.25);
         assert_eq!(
             s.game.actions.bindings(controls::Action::Interact),
-            [veyra::Binding::Key(Key::R)]
+            [veyra::Binding::Key(Key::R), veyra::GamepadButton::South.into()]
         );
         assert_eq!(game.take_window_requests().fullscreen, Some(true));
+    });
+}
+
+#[test]
+fn menu_language_and_size_survive_loading_another_slot() {
+    with_game(|game, root| {
+        start(game);
+        let s = game.scenes.shared_mut();
+        assert!(s.save(1));
+        let v = &mut s.game;
+        v.state.menu = Some(4);
+        for select in [0, 1] {
+            v.state.tick(0., Controls { select, toggle: true, ..Default::default() }, &v.world);
+        }
+        assert_eq!(v.state.strings.text("START GAME"), "START SPEL");
+        assert!(v.state.large_ui);
+        v.render();
+        assert_eq!(v.menus.ui.scale(), 1.);
+        game.update(0.01, &Input::new());
+        let s = game.scenes.shared_mut();
+        s.persist();
+        let prefs = Preferences::load(root).unwrap();
+        assert!(prefs.large_ui && prefs.dutch);
+        assert!(s.load(1));
+        assert!(s.game.state.large_ui);
+        assert_eq!(s.game.state.strings.locale(), "nl");
+        assert!(s.game.state.sparks.particles().is_empty());
     });
 }
 

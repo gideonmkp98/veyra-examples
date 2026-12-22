@@ -5,6 +5,24 @@ Clover Valley 16x16 Farming RPG-sprites van Josee. Verken een dorp met huizen,
 akkers, een boomgaard, dierenweide, bos en vijver. Verzamel zes wilde kruiden
 en lever ze af bij de kist op het dorpsplein.
 
+## Nieuwe enginefuncties in fase 3
+
+- Open met **O** de instellingen. **Menu Language** wisselt tussen Engels en Nederlands voor het hoofdmenu, de instellingen, de besturing, het pauzemenu en de spelhints. De Nederlandse teksten staan in `src/game/nl.json` en worden ingebouwd in de game. Overige schermen blijven Engelstalig.
+- **Menu Size** vergroot de instellingen en het pauzemenu naar 115%. Het profiel onthoudt beide keuzes, ook na het laden van een ander spel.
+- Tussen 17.00 en 20.00 uur wordt het donker. De speler en de dorpskist geven licht en obstakels werpen schaduwen. Tussen 04.00 en 07.00 uur wordt het weer licht.
+- Kruiden, kristallen en vissen geven een korte uitbarsting van deeltjes. De effecten pauzeren met de spelwereld. De Performance-test slaat belichting en deeltjes over.
+
+Start met controllerondersteuning via `cargo run --release -p sprite_example --features gamepad`. Gebruik de linkerstick om te lopen, de rechtertrigger om te rennen en het richtingskruis om te lopen of menuopties te kiezen.
+
+| Knop | Actie |
+| --- | --- |
+| Onder / A | Bevestigen of gebruiken |
+| Rechts / B | Terug of hoofdmenu |
+| Links / X | Kristal delven |
+| Boven / Y | Tas |
+| Linker- en rechterschouderknop | Kaart en routehulp |
+| Start / Select | Pauze en instellingen |
+
 ## Spelprofiel en tijd
 
 - **F3** opent je profiel. Vul je spelernaam en boerderijnaam in. Tab wisselt van veld, Apply past de namen toe en F3 annuleert. De namen worden met de spelvoortgang opgeslagen. Oudere saves gebruiken Robin en Clover Farm.

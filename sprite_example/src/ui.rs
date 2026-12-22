@@ -36,11 +36,16 @@ pub fn titles(c: &Canvas) -> [UiControl; 4] {
     std::array::from_fn(|i| UiControl::new(10 + i as u64, list.next_rect(25.)))
 }
 
-pub fn settings(c: &Canvas) -> [UiControl; 5] {
-    let (x, y) = panel_offset(c);
-    let mut list = UiLayout::vertical(Rect::new(x + 78., y + 80., 324., 148.))
+pub fn dialog_offset(c: &Canvas, u: &Ui) -> (f32, f32) {
+    let size = u.logical_size(c);
+    ((size.x - 480.) * 0.5, (size.y - 320.) * 0.5)
+}
+
+pub fn settings(c: &Canvas, u: &Ui) -> [UiControl; 7] {
+    let (x, y) = dialog_offset(c, u);
+    let mut list = UiLayout::vertical(Rect::new(x + 78., y + 62., 324., 187.))
         .with_padding(4.)
-        .with_spacing(5.);
+        .with_spacing(2.);
     std::array::from_fn(|i| UiControl::new(20 + i as u64, list.next_rect(24.)))
 }
 
@@ -51,6 +56,7 @@ pub fn title(
     row: usize,
     started: bool,
     farm: &str,
+    strings: &veyra::Localization,
 ) {
     let (x, y) = panel_offset(c);
     let items = titles(c);
@@ -97,7 +103,7 @@ pub fn title(
         } else {
             DARK
         };
-        u.button(c, items[i], label);
+        u.button(c, items[i], strings.text(label));
         if i == row {
             for (px, flip) in [(132., false), (348., true)] {
                 c.draw_sprite(
@@ -112,7 +118,7 @@ pub fn title(
     u.theme = old;
     center(
         c,
-        "W S / SELECT    ENTER / OPEN    ESC / EXIT",
+        strings.text("W S / SELECT    ENTER / OPEN    ESC / EXIT"),
         244.,
         1.,
         DARK,

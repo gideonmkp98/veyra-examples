@@ -52,20 +52,44 @@ pub fn bindings() -> InputMap<Action> {
         .bind(Menu, Key::Tab)
         .bind(Confirm, Key::Enter)
         .bind(Confirm, Key::Space);
+    bind_controller(&mut map);
     map
+}
+
+fn bind_controller(map: &mut InputMap<Action>) {
+    use Action::*;
+    use veyra::GamepadButton as Pad;
+    map.bind(Left, Pad::DPadLeft)
+        .bind(Right, Pad::DPadRight)
+        .bind(Up, Pad::DPadUp)
+        .bind(Down, Pad::DPadDown)
+        .bind(Confirm, Pad::South)
+        .bind(Interact, Pad::South)
+        .bind(Menu, Pad::East)
+        .bind(Mine, Pad::West)
+        .bind(Inventory, Pad::North)
+        .bind(Map, Pad::LeftBumper)
+        .bind(Guide, Pad::RightBumper)
+        .bind(Pause, Pad::Start)
+        .bind(Settings, Pad::Select);
 }
 
 pub fn read(map: &InputMap<Action>, input: &Input) -> Controls {
     use Action::*;
     let pressed = |action| map.is_just_pressed(input, action);
     let movement = map.axis_vec2(input, Left, Right, Up, Down);
+    let movement = if movement == veyra::Vec2::ZERO {
+        input.gamepad().left_stick(0.18)
+    } else {
+        movement
+    };
     Controls {
         inventory: pressed(Inventory),
         seed: [Carrot, Cauliflower, Grapes].into_iter().position(pressed),
         x: movement.x,
         y: movement.y,
         adjust: i32::from(pressed(Right)) - i32::from(pressed(Left)),
-        run: map.is_down(input, Run),
+        run: map.is_down(input, Run) || input.gamepad().right_trigger() > 0.5,
         interact: pressed(Interact),
         mine: pressed(Mine),
         map: pressed(Map),
@@ -94,6 +118,7 @@ pub(crate) fn configured(options: &veyra::Settings) -> InputMap<Action> {
     for (name, action, _) in REBIND {
         options.apply_binding(name, &mut map, action);
     }
+    bind_controller(&mut map);
     map
 }
 

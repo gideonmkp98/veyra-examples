@@ -1,6 +1,26 @@
 use super::*;
 use veyra::{Key, Rect, ScrollState, Ui, UiControl, UiLayout};
 
+pub(super) fn translations() -> veyra::Localization {
+    let mut strings = veyra::Localization::new("en");
+    strings
+        .load_json("nl", include_str!("nl.json"))
+        .expect("invalid Dutch menu catalog");
+    strings
+}
+
+impl State {
+    fn dialog_scale(&self) -> f32 {
+        if self.large_ui
+            && (self.menu.is_some() || (self.paused && !self.help && self.title.is_none()))
+        {
+            1.15
+        } else {
+            1.
+        }
+    }
+}
+
 pub(super) struct Menus {
     pub ui: Ui,
     scroll: ScrollState,
@@ -22,7 +42,7 @@ impl Menus {
             return s.farm.items(c, &self.scroll);
         }
         if s.menu.is_some() {
-            return ui::settings(c).to_vec();
+            return ui::settings(c, &self.ui).to_vec();
         }
         if s.help {
             return vec![back(c)];
@@ -39,7 +59,7 @@ impl Menus {
                 ctl.select = (id - 10) as i32 - s.title.unwrap_or(0) as i32;
                 ctl.confirm = true;
             }
-            20..=24 => {
+            20..=26 => {
                 ctl.select = (id - 20) as i32 - s.menu.unwrap_or(0) as i32;
                 ctl.toggle = true;
             }
@@ -61,13 +81,16 @@ impl Menus {
         let Some(view) = view else {
             return;
         };
+        self.ui.set_scale(s.dialog_scale());
         let items = self.items(c, s);
         if items.is_empty() {
+            self.ui.set_scale(1.);
             self.ui.reset();
             self.scroll.reset();
             return;
         }
         self.ui.update_with_viewport(input, &items, view);
+        self.ui.set_scale(1.);
         if s.farm.open() {
             s.farm.scroll(&self.ui, c, &mut self.scroll, ctl);
         } else {
@@ -103,7 +126,9 @@ impl Menus {
         map: &InputMap<controls::Action>,
     ) {
         let u = &mut self.ui;
-        let (x, y) = ui::panel_offset(c);
+        u.set_scale(s.dialog_scale());
+        let (x, y) = ui::dialog_offset(c, u);
+        let tr = |key| s.strings.text(key);
         if s.farm.open() {
             s.farm.panel(
                 c,
@@ -115,10 +140,10 @@ impl Menus {
         } else if let Some(row) = s.menu {
             u.dialog(
                 c,
-                Rect::new(x + 64., y + 44., 352., 216.),
-                "CLOVER CROSSING   /   SETTINGS",
+                Rect::new(x + 64., y + 26., 352., 268.),
+                tr("CLOVER CROSSING   /   SETTINGS"),
             );
-            let items = ui::settings(c);
+            let items = ui::settings(c, u);
             u.set_focus(items[row].id);
             for (i, (label, value)) in [
                 ("FPS COUNTER", s.show_fps),
@@ -130,25 +155,35 @@ impl Menus {
             .enumerate()
             {
                 if row == i || u.is_hovered(items[i].id) {
-                    c.fill_bounds(items[i].bounds, u.theme.button_hover);
+                    c.fill_bounds(u.canvas_rect(items[i].bounds), u.theme.button_hover);
                 }
-                u.checkbox(c, items[i], label, value);
+                u.checkbox(c, items[i], tr(label), value);
             }
             let cap = s
                 .fps_cap
-                .map_or_else(|| "UNLIMITED".to_string(), |v| v.to_string());
-            u.button(c, items[4], &format!("FPS LIMIT   /   {cap}"));
+                .map_or_else(|| tr("UNLIMITED").to_string(), |v| v.to_string());
+            u.button(c, items[4], tr("MENU LANGUAGE / ENGLISH"));
+            u.button(
+                c,
+                items[5],
+                tr(if s.large_ui {
+                    "MENU SIZE / LARGE"
+                } else {
+                    "MENU SIZE / NORMAL"
+                }),
+            );
+            u.button(c, items[6], &format!("{}   /   {cap}", tr("FPS LIMIT")));
             u.label_colored(
                 c,
-                Rect::new(x + 82., y + 229., 320., 22.),
-                "ARROWS / CHANGE     O OR TAB / BACK",
+                Rect::new(x + 82., y + 256., 320., 22.),
+                tr("ARROWS / CHANGE     O OR TAB / BACK"),
                 ui::GOLD,
             );
         } else if s.help {
             u.dialog(
                 c,
                 Rect::new(x + 58., y + 23., 364., 274.),
-                "CLOVER CROSSING   /   CONTROLS",
+                tr("CLOVER CROSSING   /   CONTROLS"),
             );
             let mut list = UiLayout::vertical(Rect::new(x + 68., y + 58., 344., 190.))
                 .with_padding(5.)
@@ -162,16 +197,23 @@ impl Menus {
             for (left, right) in [
                 (
                     format!(
-                        "{} {} {} {} / ARROWS",
+                        "{} {} {} {} / {}",
                         key(Up),
                         key(Left),
                         key(Down),
-                        key(Right)
+                        key(Right),
+                        tr("ARROWS")
                     ),
                     "WALK   /   SHIFT TO RUN",
                 ),
-                (format!("{use_key} / SPACE"), "GATHER 6 HERBS AND DELIVER"),
-                (format!("{} / CLICK", key(Mine)), "MINE THE BLUE CRYSTALS"),
+                (
+                    format!("{use_key} / {}", tr("SPACE")),
+                    "GATHER 6 HERBS AND DELIVER",
+                ),
+                (
+                    format!("{} / {}", key(Mine), tr("CLICK")),
+                    "MINE THE BLUE CRYSTALS",
+                ),
                 (use_key.clone(), "CAST AND REEL AT THE PIER"),
                 ("I / 1 2 3".into(), "BAG AND SEEDS"),
                 (use_key, "SHOP / PLANT / WATER / HARVEST"),
@@ -182,14 +224,14 @@ impl Menus {
             ] {
                 let mut line = UiLayout::horizontal(list.next_rect(17.)).with_spacing(6.);
                 u.label_colored(c, line.next_rect(116.), &left, ui::GOLD);
-                u.label(c, line.next_rect(208.), right);
+                u.label(c, line.next_rect(208.), tr(right));
             }
-            u.button(c, back(c), "H OR TAB   /   BACK");
+            u.button(c, back(c), tr("H OR TAB   /   BACK"));
         } else if s.paused {
             u.dialog(
                 c,
                 Rect::new(x + 69., y + 69., 342., 175.),
-                "CLOVER CROSSING   /   PAUSED",
+                tr("CLOVER CROSSING   /   PAUSED"),
             );
             u.label_colored(
                 c,
@@ -200,18 +242,19 @@ impl Menus {
             u.label(
                 c,
                 Rect::new(x + 90., y + 126., 300., 18.),
-                "THE VILLAGE CLOCK IS PAUSED",
+                tr("THE VILLAGE CLOCK IS PAUSED"),
             );
             u.label(
                 c,
                 Rect::new(x + 90., y + 144., 300., 18.),
-                "O / SETTINGS    TAB / RETURN",
+                tr("O / SETTINGS    TAB / RETURN"),
             );
         } else if let Some(row) = s.title
             && s.performance.is_none()
         {
-            ui::title(c, assets, u, row, s.started, &s.names.farm);
+            ui::title(c, assets, u, row, s.started, &s.names.farm, &s.strings);
         }
+        u.set_scale(1.);
     }
 }
 

@@ -10,6 +10,10 @@ pub(super) struct Preferences {
     pub smooth: bool,
     pub run: bool,
     pub map: bool,
+    #[serde(default)]
+    pub dutch: bool,
+    #[serde(default)]
+    pub large_ui: bool,
 }
 
 impl Default for Preferences {
@@ -24,12 +28,18 @@ impl Default for Preferences {
             smooth: true,
             run: false,
             map: false,
+            dutch: false,
+            large_ui: false,
         }
     }
 }
 
 impl Preferences {
     pub fn apply(&self, v: &mut Village) {
+        v.state
+            .strings
+            .set_locale(if self.dutch { "nl" } else { "en" });
+        v.state.large_ui = self.large_ui;
         v.state.show_fps = self.fps;
         v.state.smooth_camera = self.smooth;
         v.state.auto_run = self.run;
@@ -42,6 +52,8 @@ impl Preferences {
     }
 
     pub fn capture(&mut self, s: &State) {
+        self.dutch = s.strings.locale() == "nl";
+        self.large_ui = s.large_ui;
         self.fps = s.show_fps;
         self.smooth = s.smooth_camera;
         self.run = s.auto_run;
@@ -147,6 +159,8 @@ pub(super) fn load(root: &Path, slot: usize, v: &mut Village) -> Result<(), Stri
     next.auto_run = v.state.auto_run;
     next.minimap = v.state.minimap;
     next.show_fps = v.state.show_fps;
+    next.strings.set_locale(v.state.strings.locale());
+    next.large_ui = v.state.large_ui;
     v.camera.snap_to(next.camera_target());
     v.state = next;
     v.trail.clear();
