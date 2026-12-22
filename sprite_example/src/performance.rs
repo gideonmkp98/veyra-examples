@@ -1,5 +1,5 @@
 use crate::{catalog::Catalog, game::Controls, ui};
-use veyra::{Canvas, Color, Rect, SpriteDraw, Vec2};
+use veyra::{Canvas, Color, Rect, RenderQueue, Renderer, SpriteDraw, SpriteView, Vec2};
 
 const LIMIT: i32 = 20_000;
 
@@ -30,13 +30,13 @@ impl Performance {
         &self,
         frame: &mut Canvas,
         assets: &Catalog,
-        queue: &mut Vec<SpriteDraw>,
+        queue: &mut RenderQueue,
         stats: &veyra::FrameStats,
         cap: Option<u32>,
     ) {
         let size = Vec2::new(frame.width as f32, frame.height as f32);
         let area = Rect::new(26., 96., size.x - 52., size.y - 146.);
-        queue.clear();
+        let commands = queue.begin();
         // Fixed phases make workloads comparable without allocating per-sprite state.
         for i in 0..self.count {
             let phase = i as f32;
@@ -48,12 +48,12 @@ impl Performance {
                 1 => &assets.sheep,
                 _ => &assets.pig,
             };
-            queue.push(
+            commands.push(
                 SpriteDraw::new(clip.sample(self.time + (phase % 17.) * 0.1), pos)
                     .with_flip_x(x < 1.),
             );
         }
-        frame.draw_sprites_sorted(&assets.store, queue, Vec2::ZERO);
+        frame.render_sprites(&assets.store, queue.sorted(), SpriteView::Offset(Vec2::ZERO));
         let header = Rect::new(8., 8., size.x - 16., 54.);
         frame.fill_bounds(header, ui::DARK.with_alpha(245));
         frame.stroke_bounds(header, 1., ui::GOLD);

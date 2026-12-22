@@ -3,7 +3,7 @@ mod menus;
 mod session;
 mod storage;
 pub use session::Clover;
-use veyra::{GameTime, SimClock};
+use veyra::{GameTime, RenderQueue, Renderer, SimClock, SpriteView};
 const SPEEDS: [f32; 4] = [0.5, 1., 2., 4.];
 use crate::controls;
 use crate::soundtrack::{Cue, Soundtrack};
@@ -485,7 +485,7 @@ pub struct Village {
     next_route: f32,
     frame: Canvas,
     viewport: Option<PixelViewport>,
-    queue: Vec<SpriteDraw>,
+    queue: RenderQueue,
     lighting: veyra::Lighting2D,
     stats: veyra::FrameStats,
     fps: f32,
@@ -539,7 +539,7 @@ impl Village {
             next_route: 0.,
             frame: Canvas::new(renderer::WIDTH, renderer::HEIGHT),
             viewport: None,
-            queue: Vec::new(),
+            queue: RenderQueue::new(),
             lighting: veyra::Lighting2D::default(),
             stats: veyra::FrameStats::default(),
             fps: 0.,
@@ -578,18 +578,18 @@ impl Village {
         }
         self.world
             .draw_water(&mut self.frame, &self.catalog, &camera);
-        self.queue.clear();
+        let commands = self.queue.begin();
         self.state.farm.field(
             &mut self.frame,
             &self.catalog,
-            &mut self.queue,
+            commands,
             offset,
             Vec2::new(self.state.x, self.state.y),
         );
         self.state
             .farm
             .landmarks(&mut self.frame, &self.catalog, offset);
-        self.world.enqueue(&mut self.queue, &camera);
+        self.world.enqueue(commands, &camera);
         for (i, &(x, y)) in self.world.herbs.iter().enumerate() {
             if !self.state.gathered[i] {
                 self.queue
@@ -640,8 +640,11 @@ impl Village {
             SpriteDraw::new(player, Vec2::new(self.state.x, self.state.y))
                 .with_flip_x(self.state.flip),
         );
-        self.frame
-            .draw_sprites_sorted(&self.catalog.store, &mut self.queue, offset);
+        self.frame.render_sprites(
+            &self.catalog.store,
+            self.queue.sorted(),
+            SpriteView::Offset(offset),
+        );
         if self.state.title.is_none() {
             self.light_world(&camera);
             self.state.sparks.draw(&mut self.frame, Some(&camera));
