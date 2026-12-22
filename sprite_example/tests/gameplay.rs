@@ -124,9 +124,9 @@ fn all_decorative_regions_contain_visible_pixels() {
         .iter()
         .chain(&c.trees)
         .chain(&c.houses)
-        .chain(&c.chest)
+        .chain(c.chest.frames())
     {
-        let tex = c.store.texture(sprite.texture);
+        let tex = c.store.texture(sprite.texture).unwrap();
         let r = sprite.region;
         assert!(
             (r.y..r.y + r.height)
@@ -185,8 +185,40 @@ fn herbs_stay_clear_of_crop_beds_and_solid_tiles() {
     for &(x, y) in &w.herbs {
         assert!(w.can_stand(x, y), "blocked herb {x} {y}");
         assert!(
-            w.tiles[y as usize / 16 * sprite_example::world::COLS + x as usize / 16]
-                != sprite_example::world::Ground::Soil
+            w.tiles.get_at_world(veyra::Vec2::new(x, y))
+                != Some(&sprite_example::world::Ground::Soil)
         );
+    }
+}
+
+#[test]
+fn fast_motion_slides_along_water_and_crosses_the_bridge() {
+    use veyra::Vec2;
+    let (_, w) = setup();
+    let bank = w.move_player(Vec2::new(656., 300.), Vec2::new(160., 12.));
+    assert!(bank.hit_x && !bank.hit_y);
+    assert!((bank.center().x - 668.).abs() < 0.01);
+    assert_eq!(bank.center().y, 312.);
+    assert!(w.can_stand(bank.center().x, bank.center().y));
+    let crossing = w.move_player(Vec2::new(656., 352.), Vec2::new(244., 0.));
+    assert!(!crossing.collided());
+    assert_eq!(crossing.center(), Vec2::new(900., 352.));
+    let fence = w.move_player(Vec2::new(280., 264.), Vec2::new(0., 80.));
+    assert!(fence.hit_y && fence.center().y <= 280.);
+}
+
+#[test]
+fn pond_animates_without_painting_over_bridge() {
+    use veyra::{Camera2D, Canvas, Vec2};
+    let (catalog, mut w) = setup();
+    let camera = Camera2D::from_size(224, 240).with_center(Vec2::new(784., 344.));
+    let mut before = Canvas::new(224, 240);
+    let mut after = Canvas::new(224, 240);
+    w.draw_water(&mut before, &catalog, &camera);
+    w.update(0.5);
+    w.draw_water(&mut after, &catalog, &camera);
+    assert!(before.pixels != after.pixels);
+    for frame in [before, after] {
+        assert!(frame.pixels[112 * 224..144 * 224].iter().all(|&p| p == 0));
     }
 }

@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "image": "atlas.png",
+  "cell": [
+    32,
+    32
+  ],
+  "pivot": [
+    16,
+    30
+  ],
+  "columns": 8,
+  "rows": 24,
+  "clips": [
+    {
+      "name": "idle_s",
+      "row": 0,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "idle_se",
+      "row": 1,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "idle_e",
+      "row": 2,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "idle_ne",
+      "row": 3,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "idle_n",
+      "row": 4,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "idle_nw",
+      "row": 5,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "idle_w",
+      "row": 6,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "idle_sw",
+      "row": 7,
+      "column": 0,
+      "count": 4,
+      "fps": 3
+    },
+    {
+      "name": "walk_s",
+      "row": 8,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "walk_se",
+      "row": 9,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "walk_e",
+      "row": 10,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "walk_ne",
+      "row": 11,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "walk_n",
+      "row": 12,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "walk_nw",
+      "row": 13,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "walk_w",
+      "row": 14,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "walk_sw",
+      "row": 15,
+      "column": 0,
+      "count": 8,
+      "fps": 9
+    },
+    {
+      "name": "run_s",
+      "row": 16,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    },
+    {
+      "name": "run_se",
+      "row": 17,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    },
+    {
+      "name": "run_e",
+      "row": 18,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    },
+    {
+      "name": "run_ne",
+      "row": 19,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    },
+    {
+      "name": "run_n",
+      "row": 20,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    },
+    {
+      "name": "run_nw",
+      "row": 21,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    },
+    {
+      "name": "run_w",
+      "row": 22,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    },
+    {
+      "name": "run_sw",
+      "row": 23,
+      "column": 0,
+      "count": 8,
+      "fps": 13
+    }
+  ]
+}

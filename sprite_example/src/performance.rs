@@ -1,10 +1,5 @@
-use crate::{
-    catalog::Catalog,
-    game::Controls,
-    graphics::renderer::{self, Draw},
-    ui,
-};
-use veyra::{Canvas, Color, Rect, Vec2};
+use crate::{catalog::Catalog, game::Controls, ui};
+use veyra::{Canvas, Color, Rect, SpriteDraw, Vec2};
 
 const LIMIT: i32 = 20_000;
 
@@ -35,8 +30,8 @@ impl Performance {
         &self,
         frame: &mut Canvas,
         assets: &Catalog,
-        queue: &mut Vec<Draw>,
-        fps: f32,
+        queue: &mut Vec<SpriteDraw>,
+        stats: &veyra::FrameStats,
         cap: Option<u32>,
     ) {
         let size = Vec2::new(frame.width as f32, frame.height as f32);
@@ -53,21 +48,18 @@ impl Performance {
                 1 => &assets.sheep,
                 _ => &assets.pig,
             };
-            queue.push(Draw {
-                sprite: clip.sample(self.time + (phase % 17.) * 0.1),
-                x: pos.x,
-                y: pos.y,
-                depth: pos.y,
-                flip: x < 1.,
-            });
+            queue.push(
+                SpriteDraw::new(clip.sample(self.time + (phase % 17.) * 0.1), pos)
+                    .with_flip_x(x < 1.),
+            );
         }
-        renderer::draw_sorted(frame, &assets.store, queue, (0, 0));
+        frame.draw_sprites_sorted(&assets.store, queue, Vec2::ZERO);
         let header = Rect::new(8., 8., size.x - 16., 54.);
         frame.fill_bounds(header, ui::DARK.with_alpha(245));
         frame.stroke_bounds(header, 1., ui::GOLD);
         let cap = cap.map_or_else(|| "UNCAPPED".to_owned(), |n| format!("CAP {n}"));
-        let timing = if fps > 0. {
-            format!("{fps:.1} FPS    {:.2} MS", 1000. / fps)
+        let timing = if let (Some(fps), Some(ms)) = (stats.fps(), stats.frame_ms()) {
+            format!("{fps:.1} FPS    {ms:.2} MS")
         } else {
             "SAMPLING".to_owned()
         };

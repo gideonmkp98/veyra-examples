@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "image": "atlas.png",
+  "cell": [
+    32,
+    32
+  ],
+  "pivot": [
+    16,
+    30
+  ],
+  "columns": 5,
+  "rows": 1,
+  "clips": [
+    {
+      "name": "pak",
+      "row": 0,
+      "column": 0,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "slijm",
+      "row": 0,
+      "column": 1,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "bloem",
+      "row": 0,
+      "column": 2,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "bord",
+      "row": 0,
+      "column": 3,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "brief",
+      "row": 0,
+      "column": 4,
+      "count": 1,
+      "fps": 1
+    }
+  ]
+}

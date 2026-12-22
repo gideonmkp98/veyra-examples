@@ -25,18 +25,14 @@ pub fn parse_args(args: &[String]) -> Result<Launch, &'static str> {
 /// Draw callback frequency, measured with real elapsed time rather than the
 /// engine's clamped simulation dt. This is not a GPU/display-present metric.
 pub struct FrameStats {
-    sample_start: Option<Instant>,
-    intervals: u32,
-    fps: Option<f64>,
+    stats: veyra::FrameStats,
     limit: Option<u32>,
 }
 
 impl FrameStats {
     pub fn new(limit: Option<u32>) -> Self {
         Self {
-            sample_start: None,
-            intervals: 0,
-            fps: None,
+            stats: veyra::FrameStats::default(),
             limit,
         }
     }
@@ -48,29 +44,21 @@ impl FrameStats {
     }
 
     pub fn record(&mut self, now: Instant) {
-        let Some(start) = self.sample_start else {
-            self.sample_start = Some(now);
-            return;
-        };
-        self.intervals += 1;
-        let elapsed = now.duration_since(start).as_secs_f64();
-        if elapsed >= 0.5 {
-            self.fps = Some(f64::from(self.intervals) / elapsed);
-            self.intervals = 0;
-            self.sample_start = Some(now);
-        }
+        self.stats.record(now);
     }
 
     pub fn label(&self) -> String {
         let fps = self
-            .fps
+            .stats
+            .fps()
             .map_or_else(|| "...".into(), |fps| format!("{fps:.1}"));
         let limit = self
             .limit
             .map_or_else(|| "OFF".into(), |fps| fps.to_string());
         let ms = self
-            .fps
-            .map_or_else(|| "...".into(), |f| format!("{:.1}", 1000. / f));
+            .stats
+            .frame_ms()
+            .map_or_else(|| "...".into(), |f| format!("{f:.1}"));
         format!("FPS {fps} / {ms} MS / MAX {limit}")
     }
 }

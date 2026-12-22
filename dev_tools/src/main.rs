@@ -61,7 +61,7 @@ impl Game for Lab {
         io.add_key_event(IKey::ModCtrl, ctrl);
         io.add_key_event(
             IKey::ModShift,
-            input.is_key_down(Key::ShiftLeft) || input.is_key_down(Key::ShiftRight),
+            input.shift(),
         );
         for (k, i) in [
             (Key::Backspace, IKey::Backspace),

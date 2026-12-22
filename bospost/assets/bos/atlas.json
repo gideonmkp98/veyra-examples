@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "image": "atlas.png",
+  "cell": [
+    64,
+    64
+  ],
+  "pivot": [
+    32,
+    60
+  ],
+  "columns": 4,
+  "rows": 1,
+  "clips": [
+    {
+      "name": "eik",
+      "row": 0,
+      "column": 0,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "spar",
+      "row": 0,
+      "column": 1,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "struik",
+      "row": 0,
+      "column": 2,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "steen",
+      "row": 0,
+      "column": 3,
+      "count": 1,
+      "fps": 1
+    }
+  ]
+}

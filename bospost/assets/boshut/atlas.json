@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "image": "atlas.png",
+  "cell": [
+    96,
+    96
+  ],
+  "pivot": [
+    48,
+    90
+  ],
+  "columns": 1,
+  "rows": 1,
+  "clips": [
+    {
+      "name": "item",
+      "row": 0,
+      "column": 0,
+      "count": 1,
+      "fps": 1
+    }
+  ]
+}

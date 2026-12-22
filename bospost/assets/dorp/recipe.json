@@ -1,0 +1,22 @@
+{
+  "kind": "objects",
+  "sources": {
+    "post": "Studio_00025__s605.png",
+    "molen": "Studio_00026__s606.png",
+    "huis": "Studio_00027__s607.png",
+    "winkel": "Studio_00028__s608.png"
+  },
+  "size": 96,
+  "palette": "Original",
+  "tolerance": 42,
+  "profile": "clean",
+  "cleanup": true,
+  "outline": false,
+  "seed": 605,
+  "prompts": {
+    "post": "single cozy timber village post office cottage, rich terracotta pitched roof, cream plaster facade, round attic window, chunky stone chimney, front view from slightly above",
+    "molen": "single small Dutch windmill building with four wide wooden sails, pale stone tower, blue cap roof, front view",
+    "huis": "single quaint forest cottage, steep teal blue shingle roof, warm yellow windows, stone walls and oak door, front view from slightly above",
+    "winkel": "single tiny village bakery building, red and cream striped awning, golden yellow roof, front view from slightly above"
+  }
+}

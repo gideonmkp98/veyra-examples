@@ -1,0 +1,12 @@
+[package]
+name = "pixel_office"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+veyra = { path = "../../veyra" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+png = "0.18"

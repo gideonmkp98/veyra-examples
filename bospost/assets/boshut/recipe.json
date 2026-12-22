@@ -1,0 +1,12 @@
+{
+  "kind": "objects",
+  "source": "Studio_00027__s607.png",
+  "variant_id": "var-ff37804608",
+  "profile": "clean",
+  "workflow": "Studio_00027__s607.json",
+  "prompt": "single quaint forest cottage, steep teal blue shingle roof, warm yellow windows, stone walls and oak door, front view from slightly above",
+  "final_prompt": "pixel art, single quaint forest cottage, steep teal blue shingle roof, warm yellow windows, stone walls and oak door, front view from slightly above, isolated inventory item, centered, full object, ample margin, plain white background, beautiful 16 bit game art, limited color palette, crisp pixels, dark outline, readable bold silhouette, clean flat clusters of color, simple cel shading, consistent one-pixel border, single centered object",
+  "negative_prompt": "photo, 3d render, blurry, text, letters, watermark, signature, cropped, duplicate, cast shadow, floor, pedestal, noise, dithering, speckles, tiny details, grid, pattern, multiple items, sheet, collage",
+  "seed": 607,
+  "palette": "Original"
+}

@@ -1,0 +1,10 @@
+[package]
+name = "bospost"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+veyra = { path = "../../veyra" }
+
+[dev-dependencies]
+png = "0.18"

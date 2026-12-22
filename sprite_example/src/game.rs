@@ -1,15 +1,37 @@
+mod menus;
+mod session;
+mod storage;
+pub use session::Clover;
+use veyra::{GameTime, SimClock};
+const SPEEDS: [f32; 4] = [0.5, 1., 2., 4.];
 use crate::controls;
+use crate::soundtrack::{Cue, Soundtrack};
 use crate::{
-    camera::Camera,
     catalog::Catalog,
-    graphics::renderer::{self, Draw},
+    farm::{Farm, SHOP},
+    graphics::renderer,
     navigation::Navigation,
     performance::Performance,
     ui,
-    world::{COLS, Ground, PIER, ROWS, World},
+    world::{Ground, PIER, World},
 };
 use std::{path::Path, time::Instant};
-use veyra::{Canvas, Color, Game, Input, InputMap, Vec2};
+use veyra::{
+    Animator, Camera2D, Canvas, Circle, Color, Game, Input, InputMap, PixelViewport, SpriteDraw,
+    Vec2,
+};
+const SETTINGS: usize = 5;
+const FPS_LIMITS: [Option<u32>; 8] = [
+    Some(30),
+    Some(60),
+    Some(90),
+    Some(120),
+    Some(144),
+    Some(165),
+    Some(240),
+    None,
+];
+
 const CRYSTALS: [(f32, f32); 3] = [(432., 432.), (656., 320.), (280., 528.)];
 #[derive(Default)]
 pub struct Controls {
@@ -28,30 +50,52 @@ pub struct Controls {
     pub confirm: bool,
     pub menu: bool,
     pub mine: bool,
+    pub inventory: bool,
+    pub seed: Option<usize>,
 }
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct Names {
+    player: String,
+    farm: String,
+}
+impl Default for Names {
+    fn default() -> Self {
+        Self {
+            player: "Robin".into(),
+            farm: "Clover Farm".into(),
+        }
+    }
+}
+
 pub struct State {
+    names: Names,
     pub x: f32,
     pub y: f32,
     pub time: f32,
-    pub animation: f32,
+    clock: SimClock,
+    calendar: GameTime,
+    pub animation: Animator,
     pub clip: usize,
     pub flip: bool,
     pub title: Option<usize>,
     started: bool,
     performance: Option<Performance>,
+    cue: Option<Cue>,
     caught: usize,
+    farm: Farm,
     // Seconds until a bite, then a short negative interval to reel in.
     bite: Option<f32>,
     mined: [bool; CRYSTALS.len()],
     mining: Option<usize>,
     pub gathered: Vec<bool>,
     pub complete: bool,
-    pub opened: f32,
+    chest_animation: Animator,
     pub minimap: bool,
     pub help: bool,
     pub paused: bool,
     pub menu: Option<usize>,
     pub show_fps: bool,
+    pub fps_cap: Option<u32>,
     pub smooth_camera: bool,
     pub auto_run: bool,
     pub guide: bool,
@@ -61,27 +105,37 @@ pub struct State {
 impl State {
     pub fn new(count: usize) -> Self {
         Self {
+            names: Names::default(),
             x: 480.,
             y: 384.,
             time: 0.,
-            animation: 0.,
+            clock: SimClock::new(),
+            calendar: {
+                let mut time = GameTime::new(240.).unwrap();
+                time.set_time(1, 8, 0).unwrap();
+                time
+            },
+            animation: Animator::new(),
             clip: 0,
             flip: false,
             title: None,
             started: false,
             performance: None,
+            cue: None,
             caught: 0,
+            farm: Farm::new(),
             bite: None,
             mined: [false; CRYSTALS.len()],
             mining: None,
             gathered: vec![false; count],
             complete: false,
-            opened: 0.,
+            chest_animation: Animator::new(),
             minimap: false,
             help: false,
             paused: false,
             menu: None,
             show_fps: true,
+            fps_cap: Some(60),
             smooth_camera: true,
             auto_run: false,
             guide: false,
@@ -92,8 +146,11 @@ impl State {
     pub fn count(&self) -> usize {
         self.gathered.iter().filter(|v| **v).count()
     }
+    fn camera_target(&self) -> Vec2 {
+        Vec2::new(self.x, self.y - 32.)
+    }
     pub fn near(&self, pos: (f32, f32), distance: f32) -> bool {
-        Vec2::new(self.x, self.y).distance_to(Vec2::new(pos.0, pos.1)) < distance
+        Circle::new(Vec2::new(self.x, self.y), distance).contains(Vec2::new(pos.0, pos.1))
     }
     fn nearby_crystal(&self) -> Option<usize> {
         CRYSTALS
@@ -118,6 +175,9 @@ impl State {
         if self.near(PIER, 22.) {
             return "E / CAST LINE";
         }
+        if let Some(hint) = self.farm.hint(Vec2::new(self.x, self.y)) {
+            return hint;
+        }
         if self.complete {
             return "";
         }
@@ -139,6 +199,11 @@ impl State {
         }
     }
     pub fn tick(&mut self, dt: f32, c: Controls, w: &World) {
+        self.cue = None;
+        if self.farm.open() {
+            self.farm.panel_input(&c);
+            return;
+        }
         if let Some(test) = &mut self.performance {
             if c.menu {
                 self.performance = None;
@@ -192,16 +257,30 @@ impl State {
             return;
         }
         if let Some(row) = self.menu {
-            let row = (row as i32 + c.select).rem_euclid(4) as usize;
+            let row = (row as i32 + c.select).rem_euclid(SETTINGS as i32) as usize;
             self.menu = Some(row);
             if c.toggle {
-                let option = match row {
-                    0 => &mut self.show_fps,
-                    1 => &mut self.smooth_camera,
-                    2 => &mut self.auto_run,
-                    _ => &mut self.minimap,
-                };
-                *option = !*option;
+                match row {
+                    0 => self.show_fps = !self.show_fps,
+                    1 => self.smooth_camera = !self.smooth_camera,
+                    2 => self.auto_run = !self.auto_run,
+                    3 => self.minimap = !self.minimap,
+                    _ => {
+                        let cap = self.fps_cap.unwrap_or(u32::MAX);
+                        self.fps_cap = if c.adjust < 0 {
+                            FPS_LIMITS
+                                .into_iter()
+                                .rev()
+                                .find(|n| n.unwrap_or(u32::MAX) < cap)
+                                .unwrap_or(None)
+                        } else {
+                            FPS_LIMITS
+                                .into_iter()
+                                .find(|n| n.unwrap_or(u32::MAX) > cap)
+                                .unwrap_or(FPS_LIMITS[0])
+                        };
+                    }
+                }
             }
             return;
         }
@@ -219,6 +298,13 @@ impl State {
         if self.help || self.paused {
             return;
         }
+        if c.inventory && self.bite.is_none() && self.mining.is_none() {
+            self.farm.inventory();
+            return;
+        }
+        if let Some(seed) = c.seed {
+            self.farm.select(seed);
+        }
         if c.guide && !self.complete {
             self.guide = !self.guide;
             self.notice = if self.guide {
@@ -234,9 +320,12 @@ impl State {
             0.
         };
         self.time += dt;
+        self.clock.update(dt);
+        self.calendar.update(self.clock.delta());
+        self.farm.grow(self.clock.delta());
         self.notice_time = (self.notice_time - dt).max(0.);
         if self.complete {
-            self.opened = (self.opened + dt * 6.).min(4.);
+            self.chest_animation.update(dt);
         }
         if let Some(wait) = self.bite {
             let remaining = wait - dt;
@@ -248,7 +337,9 @@ impl State {
                 } else if remaining > 0. {
                     "TOO SOON"
                 } else {
+                    self.cue = Some(Cue::Fish);
                     self.caught += 1;
+                    self.farm.fish += 1;
                     if self.caught == 4 {
                         "ALL FOUR FISH / MASTER ANGLER"
                     } else {
@@ -262,17 +353,19 @@ impl State {
         if c.interact && self.near(PIER, 22.) {
             self.clip = 0;
             self.flip = false;
-            self.animation = 0.;
+            self.animation.restart();
             self.bite = Some(1.2 + (self.time * 2.).sin().abs() * 1.3);
             self.notice_time = 0.;
             return;
         }
         if let Some(i) = self.mining {
-            self.animation += dt;
-            if self.animation >= 0.7 {
+            self.animation.update(dt);
+            if self.animation.elapsed() >= w.mining_duration {
+                self.cue = Some(Cue::Crystal);
                 self.mined[i] = true;
+                self.farm.crystals += 1;
                 self.mining = None;
-                self.animation = 0.;
+                self.animation.restart();
                 self.notice = if self.mined.iter().all(|&done| done) {
                     "ALL CRYSTALS FOUND / MASTER MINER"
                 } else {
@@ -295,7 +388,7 @@ impl State {
                     0
                 };
                 self.mining = Some(i);
-                self.animation = 0.;
+                self.animation.restart();
                 self.notice_time = 0.;
                 return;
             }
@@ -305,20 +398,12 @@ impl State {
         let direction = Vec2::new(c.x, c.y);
         let run = c.run || self.auto_run;
         let speed = if run { 112. } else { 66. };
-        let Vec2 { x: dx, y: dy } = direction / direction.length().max(1.) * speed * dt;
-        let before = Vec2::new(self.x, self.y);
-        let steps = (dx.abs().max(dy.abs()) / 2.).ceil().max(1.) as usize;
-        for _ in 0..steps {
-            let nx = self.x + dx / steps as f32;
-            if w.can_stand(nx, self.y) {
-                self.x = nx;
-            }
-            let ny = self.y + dy / steps as f32;
-            if w.can_stand(self.x, ny) {
-                self.y = ny;
-            }
-        }
-        let moving = before.distance_to(Vec2::new(self.x, self.y)) > 0.01;
+        let delta = direction / direction.length().max(1.) * speed * dt;
+        let result = w.move_player(Vec2::new(self.x, self.y), delta);
+        let center = result.center();
+        self.x = center.x;
+        self.y = center.y;
+        let moving = result.applied.length_squared() > 0.0001;
         let direction = if moving {
             if c.x.abs() > c.y.abs() {
                 self.flip = c.x < 0.;
@@ -332,10 +417,17 @@ impl State {
         };
         let clip = (if moving { if run { 6 } else { 3 } } else { 0 }) + direction;
         if self.clip != clip {
-            self.animation = 0.;
+            self.animation.restart();
             self.clip = clip;
         }
-        self.animation += dt;
+        self.animation.update(dt);
+        if c.interact
+            && let Some(message) = self.farm.interact(Vec2::new(self.x, self.y))
+        {
+            self.notice = message;
+            self.notice_time = if message.is_empty() { 0. } else { 1. };
+            return;
+        }
         if c.interact && !self.complete {
             if let Some(i) = w
                 .herbs
@@ -345,6 +437,7 @@ impl State {
                 .find(|(_, p)| self.near(**p, 24.))
                 .map(|(i, _)| i)
             {
+                self.cue = Some(Cue::Herb);
                 self.gathered[i] = true;
                 self.notice = if self.count() == w.herbs.len() {
                     "ALL HERBS FOUND / RETURN TO THE VILLAGE CHEST"
@@ -366,24 +459,48 @@ impl State {
     }
 }
 pub struct Village {
+    menus: menus::Menus,
+    soundtrack: Option<Soundtrack>,
     pub catalog: Catalog,
     pub world: World,
     pub state: State,
-    pub camera: Camera,
+    pub camera: Camera2D,
     actions: InputMap<controls::Action>,
     ground: Canvas,
     navigation: Navigation,
     trail: Vec<(f32, f32)>,
     next_route: f32,
     frame: Canvas,
-    queue: Vec<Draw>,
-    frames: u32,
-    last_sample: Instant,
+    viewport: Option<PixelViewport>,
+    queue: Vec<SpriteDraw>,
+    stats: veyra::FrameStats,
     fps: f32,
-    pub fps_cap: Option<u32>,
     sample_load: Option<usize>,
 }
 impl Village {
+    pub fn enable_audio(&mut self, settings: &veyra::Settings) -> Result<(), String> {
+        self.soundtrack = Some(Soundtrack::new(veyra::Audio::new()?, settings)?);
+        Ok(())
+    }
+
+    fn sync_viewport(&mut self, width: usize, height: usize) {
+        let (w, h) = renderer::viewport(width, height);
+        if (w, h) != (self.frame.width, self.frame.height) {
+            self.frame.resize(w, h);
+            self.camera.set_viewport_size(w, h);
+            self.camera.snap_to(self.state.camera_target());
+            self.stats = veyra::FrameStats::default();
+            self.fps = 0.;
+        }
+        self.viewport = Some(PixelViewport::with_mode(
+            w,
+            h,
+            width,
+            height,
+            veyra::ScaleMode::Stretch,
+        ));
+    }
+
     pub fn load(root: &Path) -> Result<Self, String> {
         let catalog = Catalog::load(root)?;
         let world = World::new(&catalog);
@@ -391,80 +508,90 @@ impl Village {
         let navigation = Navigation::new(&world);
         let mut state = State::new(world.herbs.len());
         state.title = Some(0);
-        let camera = Camera::centered(state.x, state.y);
+        let camera = Camera2D::from_size(renderer::WIDTH, renderer::HEIGHT)
+            .with_bounds(world.tiles.world_bounds())
+            .with_center(state.camera_target());
         Ok(Self {
             catalog,
             world,
             state,
             camera,
+            menus: menus::Menus::new(),
+            soundtrack: None,
             actions: controls::bindings(),
             ground,
             navigation,
             trail: Vec::new(),
             next_route: 0.,
-            frame: Canvas::new(480, 320),
+            frame: Canvas::new(renderer::WIDTH, renderer::HEIGHT),
+            viewport: None,
             queue: Vec::new(),
-            frames: 0,
-            last_sample: Instant::now(),
+            stats: veyra::FrameStats::default(),
             fps: 0.,
-            fps_cap: Some(60),
             sample_load: None,
         })
     }
+    #[cfg(test)]
+    fn menu_click(&self, point: Vec2, ctl: &mut Controls) {
+        if let Some(at) = self.viewport.and_then(|view| view.window_to_canvas(point)) {
+            self.menus.click(&self.frame, &self.state, at, ctl);
+        }
+    }
     pub fn render(&mut self) {
         let (w, h) = (self.frame.width, self.frame.height);
-        let cam = if self.state.performance.is_some() {
-            Camera::centered(480., 384.).offset((w, h))
-        } else {
-            self.camera.offset((w, h))
-        };
+        let mut camera = self.camera;
+        if self.state.performance.is_some() {
+            camera.snap_to(Vec2::new(480., 352.));
+        }
+        let offset = camera.pixel_offset();
+        let cam = (offset.x as i32, offset.y as i32);
         for y in 0..h {
             let start = (cam.1 as usize + y) * self.ground.width + cam.0 as usize;
             self.frame.pixels[y * w..(y + 1) * w]
                 .copy_from_slice(&self.ground.pixels[start..start + w]);
         }
         if let Some(test) = &self.state.performance {
+            let limit = self.frame_limit(self.state.fps_cap);
             test.render(
                 &mut self.frame,
                 &self.catalog,
                 &mut self.queue,
-                self.fps,
-                self.fps_cap,
+                &self.stats,
+                limit,
             );
             return;
         }
+        self.world
+            .draw_water(&mut self.frame, &self.catalog, &camera);
         self.queue.clear();
-        self.world.enqueue(&mut self.queue, cam, (w, h));
+        self.state.farm.field(
+            &mut self.frame,
+            &self.catalog,
+            &mut self.queue,
+            offset,
+            Vec2::new(self.state.x, self.state.y),
+        );
+        self.state
+            .farm
+            .landmarks(&mut self.frame, &self.catalog, offset);
+        self.world.enqueue(&mut self.queue, &camera);
         for (i, &(x, y)) in self.world.herbs.iter().enumerate() {
             if !self.state.gathered[i] {
-                self.queue.push(Draw {
-                    sprite: self.catalog.herb,
-                    x,
-                    y,
-                    depth: y,
-                    flip: false,
-                });
+                self.queue
+                    .push(SpriteDraw::new(self.catalog.herb, Vec2::new(x, y)));
             }
         }
         for (i, (x, y)) in CRYSTALS.into_iter().enumerate() {
             if !self.state.mined[i] {
-                self.queue.push(Draw {
-                    sprite: self.catalog.crystal,
-                    x,
-                    y,
-                    depth: y,
-                    flip: false,
-                });
+                self.queue
+                    .push(SpriteDraw::new(self.catalog.crystal, Vec2::new(x, y)));
             }
         }
         let chest = self.world.chest;
-        self.queue.push(Draw {
-            sprite: self.catalog.chest[self.state.opened as usize],
-            x: chest.0,
-            y: chest.1,
-            depth: chest.1,
-            flip: false,
-        });
+        self.queue.push(SpriteDraw::new(
+            self.state.chest_animation.sprite(&self.catalog.chest),
+            Vec2::new(chest.0, chest.1),
+        ));
         for (i, (x, y)) in [(584., 568.), (648., 612.), (616., 580.), (568., 616.)]
             .into_iter()
             .enumerate()
@@ -477,45 +604,49 @@ impl Village {
             } else {
                 &self.catalog.sheep
             };
-            self.queue.push(Draw {
-                sprite: clip.sample(self.state.time + i as f32),
-                x,
-                y,
-                depth: y,
-                flip: i == 1,
-            });
+            self.queue.push(
+                SpriteDraw::new(clip.sample(self.state.time + i as f32), Vec2::new(x, y))
+                    .with_flip_x(i == 1),
+            );
         }
         for (x, y) in [(832., 496.), (776., 184.)] {
-            self.queue.push(Draw {
-                sprite: self.catalog.slime.sample(self.state.time),
-                x,
-                y,
-                depth: y,
-                flip: false,
-            });
+            self.queue.push(SpriteDraw::new(
+                self.catalog.slime.sample(self.state.time),
+                Vec2::new(x, y),
+            ));
         }
-        self.queue.push(Draw {
-            sprite: if self.state.mining.is_some() {
-                &self.catalog.mining
-            } else {
-                &self.catalog.player
-            }[self.state.clip]
-                .sample(self.state.animation),
-            x: self.state.x,
-            y: self.state.y,
-            depth: self.state.y,
-            flip: self.state.flip,
-        });
-        renderer::draw_sorted(&mut self.frame, &self.catalog.store, &mut self.queue, cam);
-        if let Some(row) = self.state.title {
-            if !self.state.help && self.state.menu.is_none() {
-                ui::title(&mut self.frame, &self.catalog, row, self.state.started);
-            }
+        let animations = if self.state.mining.is_some() {
+            &self.catalog.mining
         } else {
+            &self.catalog.player
+        };
+        let player = self.state.animation.sprite(&animations[self.state.clip]);
+        self.queue.push(
+            SpriteDraw::new(player, Vec2::new(self.state.x, self.state.y))
+                .with_flip_x(self.state.flip),
+        );
+        self.frame
+            .draw_sprites_sorted(&self.catalog.store, &mut self.queue, offset);
+        if self.state.title.is_none() {
+            let hour = self.state.calendar.day_fraction() as f32 * 24.;
+            let night = ((hour - 12.).abs() - 5.).clamp(0., 3.) / 3.;
+            if night > 0. {
+                let frame = &mut self.frame;
+                frame.fill_rect(
+                    0.,
+                    0.,
+                    frame.width as f32,
+                    frame.height as f32,
+                    Color::hex(0x102352).with_alpha((night * 142.) as u8),
+                );
+            }
             self.markers(cam);
-            self.overlay();
+            if !self.state.farm.open() {
+                self.overlay();
+            }
         }
-        self.panels();
+        self.menus
+            .draw(&mut self.frame, &self.state, &self.catalog, &self.actions);
     }
     fn markers(&mut self, cam: (i32, i32)) {
         let s = &self.state;
@@ -565,11 +696,10 @@ impl Village {
             self.frame
                 .fill_rect(px - 2., bob, 4., 2., Color::hex(0xfff0ca));
         } else {
-            renderer::blit(
-                &mut self.frame,
+            self.frame.draw_sprite(
                 &self.catalog.store,
                 self.catalog.fish[s.caught % 4],
-                (px as i32, (py - 5. + (s.time * 3.).sin() * 2.) as i32),
+                Vec2::new(px, (py - 5. + (s.time * 3.).sin() * 2.).trunc()),
                 false,
             );
         }
@@ -656,45 +786,66 @@ impl Village {
             if i > 0 {
                 c.fill_rect(x as f32, 14., 1., 13., Color::hex(0x638278));
             }
-            renderer::blit(
-                c,
+            c.draw_sprite(
                 &assets.store,
                 icon,
-                (x + 13, if i == 2 { 20 } else { 26 }),
+                Vec2::new((x + 13) as f32, if i == 2 { 20. } else { 26. }),
                 false,
             );
-            ui::text(c, &label, x as f32 + 24., 17., 1., cream);
+            self.menus
+                .ui
+                .label(c, veyra::Rect::new(x as f32 + 24., 8., 26., 25.), &label);
         }
         let right = c.width as f32;
         let bottom = c.height as f32;
         if s.show_fps && self.fps > 0. {
             ui::badge(c, right - 69., 8., 61., 19.);
-            ui::text(
+            self.menus.ui.label(
                 c,
+                veyra::Rect::new(right - 60., 8., 52., 19.),
                 &format!("FPS {:03}", self.fps.round() as u32),
-                right - 60.,
-                14.,
-                1.,
-                cream,
             );
         }
+        let time = &s.calendar;
+        let label = format!(
+            "D{}  {:02}.{:02}  {}X",
+            time.day(),
+            time.hour(),
+            time.minute(),
+            s.clock.speed()
+        );
+        let w = label.len() as f32 * 6. + 16.;
+        ui::badge(c, right - w - 8., 37., w, 19.);
+        self.menus.ui.label_colored(
+            c,
+            veyra::Rect::new(right - w, 37., w, 19.),
+            &label,
+            ui::GOLD,
+        );
+        let player = Vec2::new(s.x, s.y);
+        s.farm.hud(c, assets, player, &self.menus.ui);
         let hint = s.hint(&self.world);
-        let message =
-            if s.notice_time > 0. && s.bite.is_none() && (hint.is_empty() || s.near(PIER, 22.)) {
-                s.notice
-            } else {
-                hint
-            };
+        let message = if s.paused || s.menu.is_some() || s.help {
+            ""
+        } else if s.notice_time > 0.
+            && s.bite.is_none()
+            && (hint.is_empty()
+                || s.near(PIER, 22.)
+                || s.farm.hint(player).is_some() && s.notice_time <= 1.)
+        {
+            s.notice
+        } else {
+            hint
+        };
         if !message.is_empty() {
+            let message = controls::hint(&self.actions, message);
             let width = message.len() as f32 * 6. + 24.;
             let x = (right - width) / 2.;
             ui::badge(c, x, bottom - 33., width, 23.);
-            ui::text(
+            self.menus.ui.label_colored(
                 c,
-                message,
-                x + 12.,
-                bottom - 25.,
-                1.,
+                veyra::Rect::new(x + 12., bottom - 33., width - 20., 23.),
+                &message,
                 if s.bite.is_some_and(|t| t <= 0.) {
                     ui::GOLD
                 } else {
@@ -704,23 +855,21 @@ impl Village {
         }
         if s.minimap {
             c.fill_rect(right - 133., 65., 126., 102., dark);
-            for row in 0..ROWS {
-                for col in 0..COLS {
-                    let color = Color::hex(match self.world.tiles[row * COLS + col] {
-                        Ground::Grass => 0x77AD65,
-                        Ground::Path => 0xEACD7D,
-                        Ground::Water => 0x52BCD0,
-                        Ground::Bridge => 0xAD7C4F,
-                        Ground::Soil => 0x90614E,
-                    });
-                    c.fill_rect(
-                        right - 130. + col as f32 * 2.,
-                        68. + row as f32 * 2.,
-                        2.,
-                        2.,
-                        color,
-                    );
-                }
+            for (col, row, tile) in self.world.tiles.iter_cells() {
+                let color = Color::hex(match tile {
+                    Ground::Grass => 0x77AD65,
+                    Ground::Path => 0xEACD7D,
+                    Ground::Water => 0x52BCD0,
+                    Ground::Bridge => 0xAD7C4F,
+                    Ground::Soil => 0x90614E,
+                });
+                c.fill_rect(
+                    right - 130. + col as f32 * 2.,
+                    68. + row as f32 * 2.,
+                    2.,
+                    2.,
+                    color,
+                );
             }
             for (i, &(x, y)) in self.world.herbs.iter().enumerate() {
                 if !s.gathered[i] {
@@ -759,6 +908,13 @@ impl Village {
                 Color::hex(0xff913c),
             );
             c.fill_rect(
+                right - 132. + SHOP.x / 8.,
+                66. + SHOP.y / 8.,
+                5.,
+                5.,
+                ui::GOLD,
+            );
+            c.fill_rect(
                 right - 131. + s.x / 8.,
                 67. + s.y / 8.,
                 3.,
@@ -767,80 +923,10 @@ impl Village {
             );
         }
     }
-    fn panels(&mut self) {
-        let c = &mut self.frame;
-        let s = &self.state;
-        let (dx, dy) = ui::panel_offset(c);
-        let dark = ui::DARK;
-        let cream = ui::CREAM;
-        if s.help || s.paused {
-            c.fill_rect(dx + 69., dy + 79., 342., 170., dark);
-            c.fill_rect(dx + 72., dy + 82., 336., 164., cream);
-            ui::text(
-                c,
-                if s.paused {
-                    "PAUSED"
-                } else {
-                    "WELCOME TO CLOVER"
-                },
-                dx + 92.,
-                dy + 96.,
-                2.,
-                dark,
-            );
-            let lines = if s.paused {
-                vec!["P / RETURN TO THE VILLAGE"]
-            } else {
-                vec![
-                    "GATHER 6 SPARKLING HERBS AROUND THE MAP.",
-                    "RETURN THEM TO THE CHEST IN THE SQUARE.",
-                    "WASD OR ARROWS / WALK",
-                    "SHIFT / RUN    E / GATHER OR DELIVER",
-                    "M MAP / Q TRAIL / O SETTINGS / P PAUSE",
-                    "F OR LEFT CLICK / MINE 3 BLUE CRYSTALS",
-                    "E AT THE PIER / CAST THEN REEL ON A BITE",
-                    "H OR TAB / BACK    F11 / FULLSCREEN",
-                ]
-            };
-            for (i, line) in lines.iter().enumerate() {
-                ui::text(c, line, dx + 91., dy + 122. + i as f32 * 15., 1., dark);
-            }
-        }
-        if let Some(row) = s.menu {
-            c.fill_rect(dx + 64., dy + 67., 352., 196., dark);
-            c.fill_rect(dx + 68., dy + 71., 344., 188., cream);
-            ui::text(c, "SETTINGS", dx + 88., dy + 85., 2., dark);
-            for (i, (label, on)) in [
-                ("FPS COUNTER", s.show_fps),
-                ("SMOOTH CAMERA", s.smooth_camera),
-                ("ALWAYS RUN", s.auto_run),
-                ("MINIMAP", s.minimap),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let y = dy + 116. + i as f32 * 25.;
-                if i == row {
-                    c.fill_rect(dx + 83., y - 6., 314., 19., dark);
-                }
-                let ink = if i == row { cream } else { dark };
-                ui::text(c, label, dx + 92., y, 1., ink);
-                ui::text(c, if on { "ON" } else { "OFF" }, dx + 364., y, 1., ink);
-            }
-            ui::text(
-                c,
-                "UP / DOWN SELECT    ENTER CHANGE",
-                dx + 90.,
-                dy + 224.,
-                1.,
-                dark,
-            );
-            ui::text(c, "O OR TAB / RETURN", dx + 90., dy + 240., 1., dark);
-        }
-    }
     /// Headless preview of the same render path used by the game window.
     pub fn snapshot(&mut self, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
         self.render();
+        session::panels::preview(self);
         let mut output = Canvas::new(1440, 960);
         renderer::present(&self.frame, &mut output);
         let file = std::io::BufWriter::new(std::fs::File::create(path)?);
@@ -857,20 +943,40 @@ impl Village {
     }
 }
 impl Game for Village {
+    fn window_changed(&mut self, width: u32, height: u32, _: bool) {
+        self.sync_viewport(width as usize, height as usize);
+    }
+
+    fn frame_limit(&self, _configured: Option<u32>) -> Option<u32> {
+        if self.state.performance.is_some() {
+            None
+        } else {
+            self.state.fps_cap
+        }
+    }
+
     fn update(&mut self, dt: f32, input: &Input) {
         let count = self.state.count();
-        let was_menu = self.state.menu.is_some() || self.state.title.is_some();
-        self.state
-            .tick(dt, controls::read(&self.actions, input), &self.world);
-        if self.state.title.is_some() {
+        let was_menu =
+            self.state.menu.is_some() || self.state.title.is_some() || self.state.farm.open();
+        let mut ctl = controls::read(&self.actions, input);
+        self.menus
+            .update(&self.frame, &self.state, input, self.viewport, &mut ctl);
+        let previous = self.state.time;
+        self.state.tick(dt, ctl, &self.world);
+        if let (Some(track), Some(cue)) = (&mut self.soundtrack, self.state.cue.take()) {
+            track.play(cue);
+        }
+        self.world.update(self.state.time - previous);
+        if self.state.title.is_some() || self.state.farm.open() {
             return;
         }
         if !self.state.help && !self.state.paused && self.state.menu.is_none() && !was_menu {
             let s = &self.state;
             if s.smooth_camera {
-                self.camera.follow(s.x, s.y, dt.clamp(0., 0.1));
+                self.camera.follow(s.camera_target(), 10., dt);
             } else {
-                self.camera = Camera::centered(s.x, s.y);
+                self.camera.snap_to(s.camera_target());
             }
             if !s.guide {
                 self.trail.clear();
@@ -891,36 +997,212 @@ impl Game for Village {
         }
     }
     fn draw(&mut self, canvas: &mut Canvas) {
-        let (w, h) = renderer::viewport(canvas.width, canvas.height);
+        self.prepare(canvas);
+        self.viewport = Some(renderer::present(&self.frame, canvas));
+    }
+}
+
+impl Village {
+    fn prepare(&mut self, canvas: &Canvas) {
+        self.sync_viewport(canvas.width, canvas.height);
         let load = self.state.performance.as_ref().map(|test| test.count);
-        let resized = (w, h) != (self.frame.width, self.frame.height);
-        if resized {
-            self.frame.resize(w, h);
-        }
-        if resized || self.sample_load != load {
+        if self.sample_load != load {
             self.sample_load = load;
-            self.last_sample = Instant::now();
-            self.frames = 0;
+            self.stats = veyra::FrameStats::default();
             self.fps = 0.;
-        } else {
-            self.frames += 1;
-            let elapsed = self.last_sample.elapsed().as_secs_f32();
-            if elapsed >= 0.5 {
-                self.fps = self.frames as f32 / elapsed;
-                self.frames = 0;
-                self.last_sample = Instant::now();
-            }
         }
+        self.stats.record(Instant::now());
+        self.fps = self.stats.fps().unwrap_or_default() as f32;
         self.render();
-        renderer::present(&self.frame, canvas);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::{WORLD_H, WORLD_W};
     fn village() -> Village {
         Village::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("sprites")).unwrap()
+    }
+
+    #[test]
+    fn farming_is_available_after_delivery_and_inventory_pauses_growth() {
+        let mut game = village();
+        let s = &mut game.state;
+        s.title = None;
+        s.complete = true;
+        let world = &game.world;
+        for i in 0..crate::farm::HEIGHT {
+            for j in 0..crate::farm::WIDTH {
+                let center = world
+                    .tiles
+                    .cell_center(crate::farm::COL + j, crate::farm::ROW + i);
+                let goal = (center.x, center.y);
+                assert_eq!(
+                    game.navigation.route(world, (480., 384.), &[goal]).last(),
+                    Some(&goal)
+                );
+            }
+        }
+        let goal = (SHOP.x, SHOP.y + 10.);
+        assert_eq!(
+            game.navigation.route(world, (480., 384.), &[goal]).last(),
+            Some(&goal)
+        );
+        (s.x, s.y) = (280., 472.);
+        let use_item = || Controls {
+            interact: true,
+            ..Default::default()
+        };
+        s.tick(0., use_item(), world);
+        assert_eq!(s.hint(world), "E / WATER");
+        s.tick(0., use_item(), world);
+        s.tick(
+            0.,
+            Controls {
+                inventory: true,
+                ..Default::default()
+            },
+            world,
+        );
+        for _ in 0..130 {
+            s.tick(0.1, Controls::default(), world);
+        }
+        assert_eq!(s.time, 0.);
+        s.tick(
+            0.,
+            Controls {
+                menu: true,
+                ..Default::default()
+            },
+            world,
+        );
+        assert_eq!(s.hint(world), "GROWING");
+        for _ in 0..130 {
+            s.tick(0.1, Controls::default(), world);
+        }
+        assert_eq!(s.hint(world), "E / HARVEST");
+        s.tick(0., use_item(), world);
+        (s.x, s.y) = goal;
+        s.tick(0., use_item(), world);
+        assert!(s.farm.open());
+        let mut canvas = Canvas::new(960, 640);
+        game.draw(&mut canvas);
+        let mut ctl = Controls::default();
+        game.menu_click(Vec2::new(240., 156.) * 2., &mut ctl);
+        assert!(ctl.confirm);
+        assert_eq!(ctl.select, 3);
+        game.state.tick(0., ctl, &game.world);
+        game.state.tick(
+            0.,
+            Controls {
+                menu: true,
+                ..Default::default()
+            },
+            &game.world,
+        );
+        assert!(!game.state.farm.open());
+    }
+
+    #[test]
+    fn settings_change_fps_and_performance_restores_the_selected_limit() {
+        let mut game = village();
+        let startup = Some(75);
+        game.state.fps_cap = startup;
+        let step = |g: &mut Village, ctl| g.state.tick(0., ctl, &g.world);
+        step(
+            &mut game,
+            Controls {
+                settings: true,
+                ..Default::default()
+            },
+        );
+        step(
+            &mut game,
+            Controls {
+                select: -1,
+                ..Default::default()
+            },
+        );
+        assert_eq!(game.state.menu, Some(4));
+        for (adjust, expected) in [
+            (1, Some(90)),
+            (-1, Some(60)),
+            (-1, Some(30)),
+            (-1, None),
+            (1, Some(30)),
+        ] {
+            step(
+                &mut game,
+                Controls {
+                    adjust,
+                    toggle: true,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(game.frame_limit(startup), expected);
+        }
+        let back = || Controls {
+            menu: true,
+            ..Default::default()
+        };
+        step(&mut game, back());
+        step(
+            &mut game,
+            Controls {
+                select: -1,
+                confirm: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(game.frame_limit(startup), None);
+        step(&mut game, back());
+        assert_eq!(game.frame_limit(startup), Some(30));
+        assert_eq!(game.state.time, 0.);
+    }
+
+    #[test]
+    fn animations_freeze_with_gameplay_and_chest_stays_open() {
+        let mut game = village();
+        let s = &mut game.state;
+        s.title = None;
+        s.complete = true;
+        s.tick(0.1, Controls::default(), &game.world);
+        s.paused = true;
+        let before = (s.animation, s.chest_animation);
+        s.tick(0.1, Controls::default(), &game.world);
+        assert_eq!(before, (s.animation, s.chest_animation));
+        s.paused = false;
+        for _ in 0..15 {
+            s.tick(0.1, Controls::default(), &game.world);
+        }
+        let chest = &game.catalog.chest;
+        assert!(s.chest_animation.is_finished(chest));
+        assert_eq!(s.chest_animation.frame_index(chest), chest.len() - 1);
+        assert!(!s.animation.is_finished(&game.catalog.player[s.clip]));
+        for swing in &game.catalog.mining {
+            assert!(swing.is_finished(game.world.mining_duration));
+        }
+    }
+
+    #[test]
+    fn camera_preserves_framing_and_clamps_to_map() {
+        let mut game = village();
+        let camera = &mut game.camera;
+        assert_eq!(
+            camera.world_to_screen(Vec2::new(game.state.x, game.state.y)),
+            Vec2::new(240., 192.)
+        );
+        for (w, h) in [(480, 320), (640, 360), (960, 736)] {
+            camera.set_viewport_size(w, h);
+            camera.snap_to(Vec2::ZERO);
+            assert_eq!(camera.pixel_offset(), Vec2::ZERO);
+            camera.snap_to(Vec2::new(WORLD_W, WORLD_H));
+            assert_eq!(
+                camera.pixel_offset(),
+                Vec2::new(WORLD_W - w as f32, WORLD_H - h as f32)
+            );
+        }
     }
 
     #[test]
@@ -946,7 +1228,9 @@ mod tests {
         );
         game.draw(&mut canvas);
         assert_eq!(game.queue.len(), 500);
-        game.last_sample = Instant::now() - std::time::Duration::from_secs(1);
+        game.stats = veyra::FrameStats::default();
+        game.stats
+            .record(Instant::now() - std::time::Duration::from_secs(1));
         game.draw(&mut canvas);
         assert!(game.fps > 0.);
         for (adjust, select, run, expected) in [
@@ -998,6 +1282,40 @@ mod tests {
     }
 
     #[test]
+    fn clicks_follow_the_scaled_menu_and_settings() {
+        let mut game = village();
+        for (w, h) in [(1440, 960), (1365, 767), (320, 216)] {
+            game.draw(&mut Canvas::new(w, h));
+            let scaled = |p: Vec2| {
+                Vec2::new(
+                    p.x * w as f32 / game.frame.width as f32,
+                    p.y * h as f32 / game.frame.height as f32,
+                )
+            };
+            let mut ctl = Controls::default();
+            game.menu_click(scaled(ui::titles(&game.frame)[1].bounds.center()), &mut ctl);
+            game.state.tick(0., ctl, &game.world);
+            assert_eq!(game.state.menu, Some(0));
+            let before = game.state.auto_run;
+            let mut ctl = Controls::default();
+            game.menu_click(
+                scaled(ui::settings(&game.frame)[2].bounds.center()),
+                &mut ctl,
+            );
+            game.state.tick(0., ctl, &game.world);
+            assert_ne!(before, game.state.auto_run);
+            game.state.tick(
+                0.,
+                Controls {
+                    menu: true,
+                    ..Default::default()
+                },
+                &game.world,
+            );
+        }
+    }
+
+    #[test]
     fn resized_window_fills_every_pixel_even_at_the_map_edges() {
         let mut game = village();
         for (w, h) in [
@@ -1009,7 +1327,9 @@ mod tests {
         ] {
             let mut canvas = Canvas::new(w, h);
             canvas.pixels.fill(0xffffffff);
-            game.camera = Camera::centered(9999., 9999.);
+            game.state.x = WORLD_W - 60.;
+            game.state.y = WORLD_H - 60.;
+            game.camera.snap_to(game.state.camera_target());
             game.draw(&mut canvas);
             assert!(
                 canvas
@@ -1022,6 +1342,21 @@ mod tests {
             game.state.title = None;
             game.state.minimap = true;
         }
+    }
+
+    #[test]
+    fn collecting_an_herb_plays_one_cue() {
+        let game = village();
+        let mut s = State::new(game.world.herbs.len());
+        (s.x, s.y) = game.world.herbs[0];
+        let interact = || Controls {
+            interact: true,
+            ..Default::default()
+        };
+        s.tick(0., interact(), &game.world);
+        assert_eq!(s.cue, Some(Cue::Herb));
+        s.tick(0., Controls::default(), &game.world);
+        assert_eq!(s.cue, None);
     }
 
     #[test]
@@ -1076,6 +1411,7 @@ mod tests {
             }
             s.tick(0., interact(), w);
             assert_eq!(s.caught, n);
+            assert_eq!(s.cue, Some(Cue::Fish));
         }
     }
 
@@ -1136,6 +1472,28 @@ mod tests {
     }
 
     #[test]
+    fn title_click_uses_resized_frame_before_draw() {
+        let mut game = village();
+        game.state.title = Some(0);
+        for (width, height) in [(960, 640), (1371, 711)] {
+            game.window_changed(width, height, true);
+            let (w, h) = renderer::viewport(width as usize, height as usize);
+            assert_eq!((game.frame.width, game.frame.height), (w, h));
+            let point = ui::titles(&game.frame)[2].bounds.center();
+            let mut ctl = Controls::default();
+            game.menu_click(
+                Vec2::new(
+                    point.x * width as f32 / w as f32,
+                    point.y * height as f32 / h as f32,
+                ),
+                &mut ctl,
+            );
+            assert!(ctl.confirm);
+            assert_eq!(ctl.select, 2);
+        }
+    }
+
+    #[test]
     fn crystals_are_reachable_and_mined_once_after_the_swing() {
         let mut game = village();
         game.state.tick(
@@ -1174,6 +1532,7 @@ mod tests {
             }
             assert_eq!(s.x, pos.0 - 16.);
             assert!(s.mined[i]);
+            assert_eq!(s.cue, Some(Cue::Crystal));
             assert_eq!(s.nearby_crystal(), None);
         }
     }

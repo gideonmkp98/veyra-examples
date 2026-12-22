@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "image": "atlas.png",
+  "cell": [
+    32,
+    32
+  ],
+  "pivot": [
+    16,
+    30
+  ],
+  "columns": 4,
+  "rows": 1,
+  "clips": [
+    {
+      "name": "bus",
+      "row": 0,
+      "column": 0,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "haag",
+      "row": 0,
+      "column": 1,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "paddo",
+      "row": 0,
+      "column": 2,
+      "count": 1,
+      "fps": 1
+    },
+    {
+      "name": "krat",
+      "row": 0,
+      "column": 3,
+      "count": 1,
+      "fps": 1
+    }
+  ]
+}

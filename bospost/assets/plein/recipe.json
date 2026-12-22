@@ -1,0 +1,22 @@
+{
+  "kind": "objects",
+  "sources": {
+    "bus": "Studio_00038__s93.png",
+    "haag": "Studio_00039__s94.png",
+    "paddo": "Studio_00040__s95.png",
+    "krat": "Studio_00041__s96.png"
+  },
+  "size": 32,
+  "palette": "Dusk",
+  "tolerance": 42,
+  "profile": "clean",
+  "cleanup": true,
+  "outline": false,
+  "seed": 93,
+  "prompts": {
+    "bus": "a single chunky british red pillar postbox, black letter slot, red rounded top, gold trim, solid pillar shape, straight front view",
+    "haag": "a single small round lime green shrub, leafy bush game icon, bold simple silhouette",
+    "paddo": "one red forest mushroom white dots creamy stem, front view",
+    "krat": "one wooden shipping crate front view, diagonal oak beam"
+  }
+}

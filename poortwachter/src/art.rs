@@ -1,14 +1,7 @@
 use super::*;
-use sprite_example::{
-    badge,
-    graphics::{
-        assets::{AssetStore, Atlas, Sprite},
-        renderer::blit,
-    },
-    text,
-};
+use sprite_example::{badge, text};
 use std::collections::HashMap;
-use veyra::{Color, Region};
+use veyra::{AssetStore, Atlas, Color, Region, Sprite};
 const CREAM: Color = Color::hex(0xfff1cf);
 const GOLD: Color = Color::hex(0xffda65);
 pub struct Art {
@@ -45,7 +38,9 @@ impl Art {
             ("foam", 16, 96),
         ] {
             let id = store.load(format!("{name}.png"))?;
-            let t = store.texture(id);
+            let t = store
+                .texture(id)
+                .ok_or_else(|| format!("Ontbrekende texture voor {name}"))?;
             let width = t.width / count;
             let atlas = Atlas::new(&store, id, (width, t.height), ((width / 2) as i32, y))?;
             sheets.insert(name, atlas.row(&store, 0, count)?);
@@ -71,7 +66,12 @@ impl Art {
                         Region::new(edge(x, 15) * 64, edge(y, 8) * 64, 64, 64),
                         (0, 0),
                     )?;
-                    blit(c, &store, tile, (64 + x * 64, 96 + y * 64), false);
+                    c.draw_sprite(
+                        &store,
+                        tile,
+                        Vec2::new(64. + x as f32 * 64., 96. + y as f32 * 64.),
+                        false,
+                    );
                 }
             }
         }
@@ -86,13 +86,7 @@ impl Art {
         let tick = (r.time * 10.) as usize;
         let sprite = |c: &mut Canvas, name: &str, p: Vec2, frame: usize, flip: bool| {
             let row = &self.sheets[name];
-            blit(
-                c,
-                &self.store,
-                row[frame % row.len()],
-                (p.x.round() as i32, p.y.round() as i32),
-                flip,
-            );
+            c.draw_sprite(&self.store, row[frame % row.len()], p, flip);
         };
         c.pixels.copy_from_slice(&self.land[r.active].pixels);
         for i in 0..16 {

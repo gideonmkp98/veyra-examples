@@ -1,0 +1,24 @@
+{
+  "kind": "objects",
+  "sources": {
+    "pak": "Studio_00033__s707.png",
+    "slijm": "Studio_00034__s708.png",
+    "bloem": "Studio_00035__s709.png",
+    "bord": "Studio_00036__s710.png",
+    "brief": "Studio_00037__s711.png"
+  },
+  "size": 32,
+  "palette": "Original",
+  "tolerance": 42,
+  "profile": "clean",
+  "cleanup": true,
+  "outline": false,
+  "seed": 707,
+  "prompts": {
+    "pak": "single golden cardboard parcel tied with bright red ribbon bow, three quarter front view",
+    "slijm": "one cute round purple jelly slime monster with two angry black eyes, lavender highlight, front view",
+    "bloem": "one small clump of three yellow daisy flowers and green leaves",
+    "bord": "one red rural mailbox on a wooden post, golden flag, three quarter front view",
+    "brief": "one white envelope closed with a big red wax seal, front view"
+  }
+}

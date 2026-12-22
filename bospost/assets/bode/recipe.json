@@ -1,0 +1,10 @@
+{
+  "kind": "actor",
+  "size": 32,
+  "directions": 8,
+  "coat": "Honey",
+  "hair": "Ink",
+  "skin": "Amber",
+  "bag": true,
+  "palette": "Original"
+}

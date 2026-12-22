@@ -1,5 +1,5 @@
 mod art;
-use veyra::{Canvas, Game, Input, Key, MouseButton, Vec2, WindowConfig, run_game};
+use veyra::{Canvas, Cooldown, Game, Input, Key, MouseButton, Vec2, WindowConfig, run_game};
 const V: fn(f32, f32) -> Vec2 = Vec2::new;
 const HOME: Vec2 = Vec2::new(220., 370.);
 const W: usize = 1152;
@@ -95,7 +95,7 @@ struct Run {
     player: Vec2,
     hp: u8,
     shield: f32,
-    cooldown: f32,
+    cooldown: Cooldown,
     bolts: Vec<Bolt>,
     sparks: Vec<(Vec2, f32)>,
     time: f32,
@@ -112,7 +112,7 @@ impl Run {
             player: HOME,
             hp: 5,
             shield: 0.,
-            cooldown: 0.,
+            cooldown: Cooldown::new(0.24),
             bolts: vec![],
             sparks: vec![],
             time: 0.,
@@ -144,7 +144,7 @@ impl Run {
     fn tick(&mut self, dt: f32, dir: Vec2, aim: Option<Vec2>) {
         self.time += dt;
         self.shield -= dt;
-        self.cooldown -= dt;
+        self.cooldown.update(dt);
         self.moving = dir != Vec2::ZERO;
         if dir.x != 0. {
             self.left = dir.x < 0.;
@@ -156,7 +156,7 @@ impl Run {
         let world = &mut self.worlds[self.active];
         world.gold.retain(|&g| g.distance_to(p) > 40.);
         if let Some(mut target) = aim
-            && self.cooldown <= 0.
+            && self.cooldown.is_ready()
         {
             if target == Vec2::ZERO
                 && let Some(g) = world
@@ -167,13 +167,12 @@ impl Run {
             {
                 target = g.pos - p;
             }
-            if target != Vec2::ZERO {
+            if target != Vec2::ZERO && self.cooldown.try_trigger() {
                 self.left = target.x < 0.;
                 self.bolts.push(Bolt {
                     p,
                     velocity: target.normalized() * 580.,
                 });
-                self.cooldown = 0.24;
             }
         }
         self.sparks.retain_mut(|(_, age)| {

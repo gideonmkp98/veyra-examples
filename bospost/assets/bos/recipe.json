@@ -1,0 +1,22 @@
+{
+  "kind": "objects",
+  "sources": {
+    "eik": "Studio_00029__s512.png",
+    "spar": "Studio_00030__s513.png",
+    "struik": "Studio_00031__s514.png",
+    "steen": "Studio_00032__s515.png"
+  },
+  "size": 64,
+  "palette": "Original",
+  "tolerance": 42,
+  "profile": "clean",
+  "cleanup": true,
+  "outline": false,
+  "seed": 512,
+  "prompts": {
+    "eik": "single lush round oak tree with layered lime green leaf clusters and dark emerald shadows, chunky short brown trunk, front view",
+    "spar": "single deep emerald pine tree, stylized layered triangular branches, short brown trunk, front view",
+    "struik": "one rounded green berry bush with red berries, dark leaves, front view",
+    "steen": "one squat mossy gray boulder, top down three quarter view"
+  }
+}

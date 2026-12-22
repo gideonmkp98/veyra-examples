@@ -3,6 +3,34 @@ name = "sprite_example"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+portable = []
+
+[package.metadata.veyra.portable]
+display_name = "Clover Crossing"
+binary = "sprite_example"
+executable = "CloverCrossing"
+bundle_id = "local.veyra.clovercrossing"
+asset_dirs = [
+    { source = "sprites", destination = "assets/sprites" }
+]
+profile = "Veyra/CloverCrossing"
+snapshot_size = [1440, 960]
+required_probe = "assets/sprites/Tilesets/Grass_free.png"
+controls = [
+    "Enter: starten / Tab: menu / P: pauze / Escape: afsluiten",
+    "WASD: lopen / Shift: rennen / E: gebruiken / F of linkerklik: mijnen",
+    "Q: pad / M: kaart / H: hulp / O: instellingen",
+    "F2: audio, venster en toetsen / F3: profiel / F5: opslaan en laden",
+    "Min (-) en gelijkteken (=) veranderen de dagsnelheid",
+]
+credits = [
+    "Sprites: Clover Valley 16x16 Farming RPG Asset Pack (free) door Josee.",
+    "Zie assets/sprites/READ ME.txt voor de originele bedanktekst.",
+    "Gemaakt met de Veyra Engine.",
+]
+
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 png = "0.18.1"
-veyra = { path = "../../veyra" }
+veyra = { path = "../../veyra", features = ["audio"] }

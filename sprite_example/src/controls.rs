@@ -17,12 +17,20 @@ pub enum Action {
     Menu,
     Confirm,
     Mine,
+    Inventory,
+    Carrot,
+    Cauliflower,
+    Grapes,
 }
 
 pub fn bindings() -> InputMap<Action> {
     use Action::*;
     let mut map = InputMap::new();
-    map.bind(Left, Key::A)
+    map.bind(Inventory, Key::I)
+        .bind(Carrot, Key::Digit1)
+        .bind(Cauliflower, Key::Digit2)
+        .bind(Grapes, Key::Digit3)
+        .bind(Left, Key::A)
         .bind(Left, Key::Left)
         .bind(Right, Key::D)
         .bind(Right, Key::Right)
@@ -52,6 +60,8 @@ pub fn read(map: &InputMap<Action>, input: &Input) -> Controls {
     let pressed = |action| map.is_just_pressed(input, action);
     let movement = map.axis_vec2(input, Left, Right, Up, Down);
     Controls {
+        inventory: pressed(Inventory),
+        seed: [Carrot, Cauliflower, Grapes].into_iter().position(pressed),
         x: movement.x,
         y: movement.y,
         adjust: i32::from(pressed(Right)) - i32::from(pressed(Left)),
@@ -67,5 +77,36 @@ pub fn read(map: &InputMap<Action>, input: &Input) -> Controls {
         confirm: pressed(Confirm),
         select: i32::from(pressed(Down)) - i32::from(pressed(Up)),
         toggle: pressed(Confirm) || pressed(Left) || pressed(Right),
+    }
+}
+
+pub(crate) const REBIND: [(&str, Action, Key); 6] = [
+    ("LEFT", Action::Left, Key::A),
+    ("RIGHT", Action::Right, Key::D),
+    ("UP", Action::Up, Key::W),
+    ("DOWN", Action::Down, Key::S),
+    ("USE", Action::Interact, Key::E),
+    ("MINE", Action::Mine, Key::F),
+];
+
+pub(crate) fn configured(options: &veyra::Settings) -> InputMap<Action> {
+    let mut map = bindings();
+    for (name, action, _) in REBIND {
+        options.apply_binding(name, &mut map, action);
+    }
+    map
+}
+
+pub(crate) fn hint<'a>(map: &InputMap<Action>, text: &'a str) -> std::borrow::Cow<'a, str> {
+    let action = if text.starts_with("E /") {
+        Action::Interact
+    } else if text.starts_with("F /") {
+        Action::Mine
+    } else {
+        return text.into();
+    };
+    match map.bindings(action).first() {
+        Some(veyra::Binding::Key(key)) => format!("{key:?}{}", &text[1..]).into(),
+        _ => text.into(),
     }
 }

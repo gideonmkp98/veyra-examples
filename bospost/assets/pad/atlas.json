@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "image": "atlas.png",
+  "cell": [
+    32,
+    32
+  ],
+  "pivot": [
+    0,
+    0
+  ],
+  "columns": 8,
+  "rows": 2,
+  "clips": [
+    {
+      "name": "path_00",
+      "row": 0,
+      "column": 0,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_01",
+      "row": 0,
+      "column": 1,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_02",
+      "row": 0,
+      "column": 2,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_03",
+      "row": 0,
+      "column": 3,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_04",
+      "row": 0,
+      "column": 4,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_05",
+      "row": 0,
+      "column": 5,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_06",
+      "row": 0,
+      "column": 6,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_07",
+      "row": 0,
+      "column": 7,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_08",
+      "row": 1,
+      "column": 0,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_09",
+      "row": 1,
+      "column": 1,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_10",
+      "row": 1,
+      "column": 2,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_11",
+      "row": 1,
+      "column": 3,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_12",
+      "row": 1,
+      "column": 4,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_13",
+      "row": 1,
+      "column": 5,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_14",
+      "row": 1,
+      "column": 6,
+      "count": 1,
+      "fps": 8
+    },
+    {
+      "name": "path_15",
+      "row": 1,
+      "column": 7,
+      "count": 1,
+      "fps": 8
+    }
+  ]
+}

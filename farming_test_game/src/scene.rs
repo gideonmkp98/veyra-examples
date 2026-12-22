@@ -455,7 +455,7 @@ fn sheep(c: &mut Canvas, u: f32, v: f32) {
     }
     oval(c, x, y - 7., 9., 6., 0xD5D5AE);
     oval(c, x - 2., y - 9., 7., 5., 0xF4EACB);
-    rect(c, x + 6., y - 9., 5., 7., 0x7A7660);
+    oval(c, x + 6., y - 9., 5., 7., 0x7A7660);
     rect(c, x + 7., y - 8., 1., 1., CREAM);
     rect(c, x + 5., y - 11., 6., 2., 0xF4EACB);
 }
