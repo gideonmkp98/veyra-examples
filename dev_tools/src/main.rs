@@ -1,17 +1,16 @@
 mod panels;
-mod renderer;
 mod scene;
 
-use imgui::{Context, Key as IKey, MouseButton as IMouse};
 use panels::Panels;
-use renderer::Renderer;
 use scene::Scene;
 use std::time::Instant;
-use veyra::{Canvas, Game, Input, Key, MouseButton, WindowConfig, run_game};
+use veyra::devtools::{CanvasRenderer, context, feed_input};
+use veyra::imgui::{Context, MouseButton as IMouse};
+use veyra::{Canvas, Game, Input, Key, WindowConfig, run_game};
 
 struct Lab {
     ctx: Context,
-    renderer: Renderer,
+    renderer: CanvasRenderer,
     scene: Scene,
     panels: Panels,
     last: Instant,
@@ -19,14 +18,9 @@ struct Lab {
 
 impl Lab {
     fn new() -> Self {
-        let mut ctx = Context::create();
-        ctx.set_ini_filename(None);
-        ctx.set_log_filename(None);
-        ctx.io_mut()
-            .config_flags
-            .insert(imgui::ConfigFlags::NAV_ENABLE_KEYBOARD);
+        let mut ctx = context();
         panels::theme(&mut ctx);
-        let renderer = Renderer::new(&mut ctx);
+        let renderer = CanvasRenderer::new(&mut ctx);
         Self {
             ctx,
             renderer,
@@ -45,50 +39,7 @@ impl Game for Lab {
         self.panels.record(elapsed.as_secs_f32() * 1000.);
         let io = self.ctx.io_mut();
         io.update_delta_time(elapsed);
-        io.add_mouse_pos_event([input.mouse_x(), input.mouse_y()]);
-        for (src, dst) in [
-            (MouseButton::Left, IMouse::Left),
-            (MouseButton::Right, IMouse::Right),
-            (MouseButton::Middle, IMouse::Middle),
-        ] {
-            if input.is_mouse_just_pressed(src) && !input.is_mouse_down(src) {
-                io.add_mouse_button_event(dst, true);
-            }
-            io.add_mouse_button_event(dst, input.is_mouse_down(src));
-        }
-        io.add_mouse_wheel_event([input.scroll_x(), input.scroll_y()]);
-        let ctrl = input.is_key_down(Key::ControlLeft) || input.is_key_down(Key::ControlRight);
-        io.add_key_event(IKey::ModCtrl, ctrl);
-        io.add_key_event(
-            IKey::ModShift,
-            input.shift(),
-        );
-        for (k, i) in [
-            (Key::Backspace, IKey::Backspace),
-            (Key::Enter, IKey::Enter),
-            (Key::Delete, IKey::Delete),
-            (Key::Tab, IKey::Tab),
-            (Key::Escape, IKey::Escape),
-            (Key::Space, IKey::Space),
-            (Key::Left, IKey::LeftArrow),
-            (Key::Right, IKey::RightArrow),
-            (Key::Up, IKey::UpArrow),
-            (Key::Down, IKey::DownArrow),
-            (Key::A, IKey::A),
-            (Key::C, IKey::C),
-            (Key::V, IKey::V),
-            (Key::X, IKey::X),
-            (Key::Z, IKey::Z),
-            (Key::Y, IKey::Y),
-        ] {
-            if input.is_key_just_pressed(k) && !input.is_key_down(k) {
-                io.add_key_event(i, true);
-            }
-            io.add_key_event(i, input.is_key_down(k));
-        }
-        for ch in input.text().chars() {
-            io.add_input_character(ch);
-        }
+        feed_input(io, input);
         if input.is_key_just_pressed(Key::F1) {
             self.panels.show = !self.panels.show
         }
@@ -129,7 +80,7 @@ impl Game for Lab {
         let start = Instant::now();
         let data = self.ctx.render();
         self.panels.triangles = data.total_idx_count / 3;
-        self.renderer.render(c, data);
+        self.renderer.render(c, data, None);
         self.panels.ui_ms = start.elapsed().as_secs_f32() * 1000.;
     }
 }

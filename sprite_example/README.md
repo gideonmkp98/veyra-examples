@@ -26,6 +26,8 @@ Start met controllerondersteuning via `cargo run --release -p sprite_example --f
 ## Spelprofiel en tijd
 
 - **F3** opent je profiel. Vul je spelernaam en boerderijnaam in. Tab wisselt van veld, Apply past de namen toe en F3 annuleert. De namen worden met de spelvoortgang opgeslagen. Oudere saves gebruiken Robin en Clover Farm.
+- **F10** opent Dear ImGui als je start met `cargo run --release -p sprite_example --features imgui`. Gebruik de tabs voor de scène, objecten, assets, animatie, camera, profiler en console. Typ `help` in de console. Wijzigingen aan de speler kunnen in een save terechtkomen.
+- **F6** wisselt tussen profiler, botsingsvlakken, sprites, speleranimatie en uit. **F7/F8** bladeren door de tekenlijst of de animatieframes. **F9** volgt opnieuw de live animatie of keert terug naar de eerste sprite.
 - **F5** opent drie handmatige opslagvakken en een apart automatisch vak. Klik bij een bezet vak nogmaals op Overwrite om te vervangen. Load herstelt direct de gekozen save. Bewaar dus eerst je voortgang. De game slaat na 60 actieve spelseconden, bij terugkeer naar de titel en bij normaal afsluiten vanuit het spel automatisch op.
 - **F2** opent hoofdvolume, muziek, effecten, volledig scherm, vensterformaat en toetsen. Kies een actie en druk een vrije letter in. Pijltjes, spatie en de linkermuisknop blijven als alternatief werken. De gekozen venstergrootte geldt na herstart.
 - **O** beheert FPS, camera, automatisch rennen en minimap. **F11** wisselt volledig scherm. Wijzigingen worden bewaard. Sluit de F2- en F5-panelen met Backspace of dezelfde functietoets.
@@ -233,9 +235,9 @@ De CPU-renderer tekent de brug en akkergrond met eenvoudige canvasvormen.
   hetzelfde raster. `move_and_slide_grid` test de voeten van de speler
   tegen watertegels, obstakels en de kaartgrenzen. Brug en steiger zijn
   begaanbaar.
-- `navigation.rs` gebruikt `Grid::neighbors_4` voor de zoekgraaf van het
-  Q-spoor. De breedte-eerstzoektocht (BFS) start bij nabije punten via
-  `overlapping_region`. De route gebruikt dezelfde voetafdruk als de speler.
+- `navigation.rs` geeft de bereikbare startpunten rond de speler door aan
+  Veyra via `find_nearest_from` (BFS) voor het Q-spoor. De game controleert
+  de voetafdruk van de speler en het laatste stukje naar het exacte doel.
 - `farm.rs` bewaart de 21 akkers in een `Grid<Option<Plant>>`.
   `nearest_interactable` kiest de dichtstbijzijnde `TriggerZone` voor zowel
   de aanwijzing als de actie met E.

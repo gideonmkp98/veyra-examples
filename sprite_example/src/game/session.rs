@@ -8,11 +8,15 @@ use veyra::{
 };
 pub(super) mod panels;
 mod profile;
+mod debug;
+#[cfg(feature = "imgui")]
+mod tools;
 use panels::Panel;
 
 pub struct Clover {
     scenes: SceneStack<Session>,
     buffer: Canvas,
+    debug: veyra::DebugOverlay,
 }
 
 struct Session {
@@ -111,6 +115,7 @@ impl Clover {
         scenes.push(Screen::new(Page::Title));
         Self {
             scenes,
+            debug: veyra::DebugOverlay::default(),
             buffer: Canvas::new(renderer::WIDTH, renderer::HEIGHT),
         }
     }
@@ -129,6 +134,9 @@ impl Drop for Clover {
 }
 
 impl Game for Clover {
+    fn profiler(&mut self) -> Option<&mut veyra::Profiler> {
+        self.debug.profiler()
+    }
     fn frame_limit(&self, configured: Option<u32>) -> Option<u32> {
         self.scenes.shared().game.frame_limit(configured)
     }
@@ -142,6 +150,7 @@ impl Game for Clover {
         std::mem::take(&mut self.scenes.shared_mut().requests)
     }
     fn update(&mut self, dt: f32, input: &Input) {
+        self.update_debug(input);
         let s = self.scenes.shared_mut();
         if input.is_key_just_pressed(Key::F11) {
             s.fullscreen();
@@ -168,6 +177,7 @@ impl Game for Clover {
             ui::badge(&mut self.buffer, x, y, width, 18.);
             ui::text(&mut self.buffer, text, x + 12., y + 5., 1., ui::GOLD);
         }
+        self.draw_debug();
         self.scenes.shared_mut().game.viewport = Some(renderer::present(&self.buffer, c));
     }
 }
@@ -214,6 +224,16 @@ impl Screen {
 }
 
 impl Scene<Session> for Screen {
+    fn debug_name(&self) -> &str {
+        match self.page {
+            Page::Title => "Title",
+            Page::World => "World",
+            Page::Pause => "Pause",
+            Page::Options => "Options",
+            Page::Files => "Files",
+            Page::Profile => "Profile",
+        }
+    }
     fn on_enter(&mut self, s: &mut Session) {
         if self.page == Page::Profile {
             self.profile = Some(profile::Profile::new(&s.game.state.names));

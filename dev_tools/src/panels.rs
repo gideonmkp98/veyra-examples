@@ -1,3 +1,4 @@
+use veyra::imgui;
 use crate::scene::Scene;
 use imgui::{Condition, Context, FontConfig, FontSource, StyleColor as S, Ui};
 use veyra::Canvas;

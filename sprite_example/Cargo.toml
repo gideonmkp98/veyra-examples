@@ -6,6 +6,7 @@ edition = "2024"
 [features]
 portable = []
 gamepad = ["veyra/gamepad"]
+imgui = ["veyra/imgui"]
 
 [package.metadata.veyra.portable]
 display_name = "Clover Crossing"

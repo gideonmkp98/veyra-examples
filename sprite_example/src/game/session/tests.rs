@@ -267,3 +267,38 @@ fn older_slot_without_names_gets_defaults() {
         assert_eq!(s.game.state.names.player, Names::default().player);
     });
 }
+
+#[test]
+fn debug_views_render_and_close_without_changing_the_scene() {
+    with_game(|game, _| {
+        assert_eq!(game.scenes.active_name(), Some("Title"));
+        start(game);
+        assert!(game.profiler().is_none());
+        let mut c = Canvas::new(480, 320);
+        game.draw(&mut c);
+        let original = c.pixels.clone();
+        let mut views = Vec::new();
+        for _ in 0..4 {
+            game.debug.cycle();
+            let profiler = game.profiler().unwrap();
+            assert!(profiler.average().is_none());
+            for _ in 0..45 {
+                profiler.record(veyra::FrameTimings {
+                    interval: std::time::Duration::from_millis(16),
+                    update: std::time::Duration::from_millis(1),
+                    draw: std::time::Duration::from_millis(6),
+                    present: std::time::Duration::from_millis(2),
+                });
+            }
+            game.draw(&mut c);
+            assert!(c.pixels != original);
+            assert!(!views.contains(&c.pixels));
+            views.push(c.pixels.clone());
+        }
+        game.debug.cycle();
+        game.draw(&mut c);
+        assert!(game.profiler().is_none());
+        assert_eq!(game.scenes.active_name(), Some("World"));
+        assert!(c.pixels == original);
+    });
+}

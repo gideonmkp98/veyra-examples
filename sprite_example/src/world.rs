@@ -10,7 +10,7 @@ pub const TILE: usize = 16;
 pub const WORLD_W: f32 = (COLS * TILE) as f32;
 pub const WORLD_H: f32 = (ROWS * TILE) as f32;
 const WALK_BOUNDS: Rect = Rect::new(48., 64., WORLD_W - 96., WORLD_H - 112.);
-fn feet(at: Vec2) -> Rect {
+pub(crate) fn feet(at: Vec2) -> Rect {
     Rect::centered(at, Vec2::new(8., 4.))
 }
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -86,13 +86,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--help" | "-h" => {
                 println!(
-                    "Clover Crossing\nsprite_example [--fps 60|unlimited] [--profile PATH] [--assets PATH] [--snapshot FILE.png]\nAssets: --assets, else {}\nPerformance: Left/Right 100, Shift 1000, Down/Up 1, automatically uncapped\nEnter start / Tab menu / F or left click mine / WASD move / Shift run / E interact / Q trail / O settings / M map / H help / P pause / Escape exit\nF2 audio, window and keys / F3 profile / F5 saves / Minus and Equal day speed",
+                    "Clover Crossing\nsprite_example [--fps 60|unlimited] [--profile PATH] [--assets PATH] [--snapshot FILE.png]\nAssets: --assets, else {}\nPerformance: Left/Right 100, Shift 1000, Down/Up 1, automatically uncapped\nEnter start / Tab menu / F or left click mine / WASD move / Shift run / E interact / Q trail / O settings / M map / H help / P pause / Escape exit\nF2 audio, window and keys / F3 profile / F5 saves / F6 debug / F7-F8 select / F9 live / Minus and Equal day speed",
                     if cfg!(feature = "portable") {
                         "assets/sprites next to the game"
                     } else {
                         "the sprites folder of the source checkout"
                     }
                 );
+                #[cfg(feature = "imgui")]
+                println!("F10 toggle Dear ImGui development tools");
                 return Ok(());
             }
             _ => {
@@ -130,6 +132,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .ok_or("No profile directory. Use --profile PATH")?;
     let (game, config) = Clover::open(village, profile, fps)?;
+    #[cfg(feature = "imgui")]
+    let (game,config) = (game.with_tools(),config.with_close_on_escape(false));
     run_game(config, game);
     Ok(())
 }

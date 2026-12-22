@@ -630,12 +630,7 @@ impl Village {
                 Vec2::new(x, y),
             ));
         }
-        let animations = if self.state.mining.is_some() {
-            &self.catalog.mining
-        } else {
-            &self.catalog.player
-        };
-        let player = self.state.animation.sprite(&animations[self.state.clip]);
+        let player = self.state.animation.sprite(self.player_clip());
         self.queue.push(
             SpriteDraw::new(player, Vec2::new(self.state.x, self.state.y))
                 .with_flip_x(self.state.flip),
@@ -1011,6 +1006,15 @@ impl Game for Village {
 }
 
 impl Village {
+    fn player_clip(&self) -> &veyra::Animation {
+        let animations = if self.state.mining.is_some() {
+            &self.catalog.mining
+        } else {
+            &self.catalog.player
+        };
+        &animations[self.state.clip]
+    }
+
     fn prepare(&mut self, canvas: &Canvas) {
         self.sync_viewport(canvas.width, canvas.height);
         let load = self.state.performance.as_ref().map(|test| test.count);
