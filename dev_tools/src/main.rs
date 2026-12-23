@@ -39,6 +39,7 @@ impl Game for Lab {
         self.panels.record(elapsed.as_secs_f32() * 1000.);
         let io = self.ctx.io_mut();
         io.update_delta_time(elapsed);
+        io.display_framebuffer_scale = [input.window_scale_factor(); 2];
         feed_input(io, input);
         if input.is_key_just_pressed(Key::F1) {
             self.panels.show = !self.panels.show
@@ -65,11 +66,14 @@ impl Game for Lab {
         panels::LIMITS[self.panels.limit]
     }
     fn draw(&mut self, c: &mut Canvas) {
-        self.ctx.io_mut().display_size = [c.width as f32, c.height as f32];
+        let io = self.ctx.io_mut();
+        let [sx, sy] = io.display_framebuffer_scale;
+        io.display_size = [c.width as f32 / sx, c.height as f32 / sy];
         let ui = self.ctx.frame();
         if !ui.io().want_capture_mouse {
             if ui.is_mouse_clicked(IMouse::Left) {
-                self.scene.pick(c, ui.io().mouse_pos);
+                let [x, y] = ui.io().mouse_pos;
+                self.scene.pick(c, [x * sx, y * sy]);
             }
             self.scene.zoom = (self.scene.zoom + ui.io().mouse_wheel * 0.075).clamp(0.35, 2.4);
         }
