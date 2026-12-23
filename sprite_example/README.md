@@ -12,7 +12,9 @@ en lever ze af bij de kist op het dorpsplein.
 - Tussen 17.00 en 20.00 uur wordt het donker. De speler en de dorpskist geven licht en obstakels werpen schaduwen. Tussen 04.00 en 07.00 uur wordt het weer licht.
 - Kruiden, kristallen en vissen geven een korte uitbarsting van deeltjes. De effecten pauzeren met de spelwereld. De Performance-test slaat belichting en deeltjes over.
 
-Start met controllerondersteuning via `cargo run --release -p sprite_example --features gamepad`. Gebruik de linkerstick om te lopen, de rechtertrigger om te rennen en het richtingskruis om te lopen of menuopties te kiezen.
+Controllerondersteuning staat standaard aan, ook bij `cargo run --release -p sprite_example`. Gebruik A om te starten, de linkerstick om te lopen, de rechtertrigger om te rennen en het richtingskruis om te lopen of menuopties te kiezen. De linkerstick navigeert niet door menu's. Met `--no-default-features` kun je zonder controllerbackend bouwen.
+
+Bij verbindingsproblemen kun je vanuit de workspace `cargo run -p veyra --example gamepad_probe --features gamepad` uitvoeren. Klik op het testvenster en druk binnen 15 seconden op knoppen of beweeg de sticks. De terminal toont de invoer; A maakt het venster groen. Deze test gebruikt dezelfde invoerlaag als de game: Apple's GameController-framework op macOS en gilrs op andere platformen. `--example gamepad_hid_probe` test ter vergelijking de gilrs-laag rechtstreeks.
 
 | Knop | Actie |
 | --- | --- |
