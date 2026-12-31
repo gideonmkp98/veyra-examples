@@ -1,0 +1,50 @@
+<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veyra · Renderbench</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:4vw;background:#101419;color:#f2f5fb;font:15px system-ui;font-variant-numeric:tabular-nums}
+header,nav,.legend{display:flex;gap:20px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #394047;padding-bottom:18px}
+h1{font-size:clamp(28px,5vw,55px);letter-spacing:-.05em;margin:28px 0 6px}p,small,footer{color:#adb8c6;line-height:1.55}b,.GPU{color:#75edcd}.Canvas{color:#ffa86d}
+select{background:#20272f;color:white;padding:9px;border:1px solid #46515c;border-radius:6px;margin-left:8px}nav{margin:28px 0}.legend{justify-content:flex-end;font-size:13px;margin:12px 0}
+article{display:grid;grid-template-columns: minmax(88px,16%) 1fr 85px;align-items:center;border-top:1px solid #303840;padding:16px 0;gap:8px}
+.bar{display:flex;gap:8px;align-items:center;font:13px monospace;margin:5px 0}.bar i{background:currentColor;height:12px;border-radius:2px;min-width:1px}strong{text-align:right}
+section{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}td,th{text-align:right;border-bottom:1px solid #303840;padding:10px}td:first-child,th:first-child{text-align:left}th{color:#adb8c6}footer{margin-top:24px;font-size:13px}
+</style>
+<header><b>◢ VEYRA &nbsp; / &nbsp; RENDERBENCH</b><small id="device"></small></header>
+<h1>GPU-instancing</h1><p id="meta"></p>
+<nav><label id="switch">Vergelijk met<select id="reference"><option value="old">GPU vóór instancing</option><option value="cpu">Canvas</option></select></label><label>Resolutie<select id="resolution"></select></label><label>Sprites<select id="count"></select></label><label>Meting<select id="metric"><option value="ms">Frametijd (ms)</option><option value="fps">FPS</option><option value="low">1% low (FPS)</option><option value="p99">P99 (ms)</option></select></label></nav>
+<div class="legend"><span class="Canvas">● <span id="legend">Canvas</span></span><span class="GPU">● GPU na instancing</span><small id="hint"></small></div>
+<div id="chart"></div><h2>Meetwaarden</h2>
+<section><table><thead><tr><th>Scène</th><th>Renderer</th><th>Draw calls</th><th>FPS</th><th>1% low</th><th>ms</th><th>P99 ms</th><th>CPU %</th><th>RAM MiB</th><th>GPU %</th><th>VRAM MiB</th></tr></thead><tbody id="rows"></tbody></table></section>
+<footer>De factor rechts is de gemiddelde FPS na instancing gedeeld door de FPS van de gekozen referentie. Elk GPU-frame wacht op voltooiing. Geen venster of vsync. CPU is procestijd per logische kern, inclusief scène-updates. RAM geldt voor het hele proces. GPU en VRAM zijn momentopnamen van de hele kaart na de reeks. Korte reeksen kunnen 0% of een eerdere belasting tonen. Een streepje betekent dat de meting ontbreekt.</footer>
+<script>
+const data=RESULTS;
+const baseline=BASELINE;
+const el=id=>document.getElementById(id);
+el('device').textContent=data.adapter;
+el('meta').textContent=(data.release?'Release':'Debug')+'  ·  '+data.frames+' frames per test  ·  5 opwarmframes  ·  '+data.rows.length+' metingen';
+const names={static:'Statisch',moving:'Beweging',alpha:'Transparant',particles:'Particles (synthetisch)',emitter:'ParticleEmitter',tiles:'Tilemap'};
+const fmt=(x,n=2)=>x==null?'—':x.toLocaleString('nl-NL',{maximumFractionDigits:n});
+for(const [id,key] of [['resolution','height'],['count','count']]){
+ for(const v of new Set(data.rows.map(r=>r[key])))el(id).add(new Option(fmt(v)+(key==='height'?'p':''),v));
+}
+const comparable=id=>id!=='emitter'&&id!=='alpha';
+const baseRows=baseline?data.rows.filter(r=>r.scene!=='emitter'):[];
+const compare=baseline?.adapter===data.adapter && baseline.frames===data.frames && baseline.release===data.release && baseline.rows.length===baseRows.length && data.renderer==="instanced" && !baseline.renderer;
+el("switch").hidden=!compare;
+if(compare){el("resolution").value="1080";el("count").value="100000";}
+function update(){
+ const old=compare && el("reference").value==="old";
+ let list=data.rows.filter(r=>r.height==el('resolution').value&&r.count==el('count').value&&(!old||comparable(r.scene)));
+ el("legend").textContent=old?"GPU vóór instancing":"Canvas";
+ if(old)list=list.map(r=>r.backend==="GPU"?r:{...baseline.rows.find(b=>b.height===r.height&&b.scene===r.scene&&b.count===r.count&&b.backend==="GPU"),backend:"Canvas",draw_calls:r.count});
+ const key=el('metric').value,max=Math.max(...list.map(r=>r[key]));
+ el('hint').textContent=['ms','p99'].includes(key)?'Lager is beter':'Hoger is beter';
+ el('chart').innerHTML=Object.entries(names).filter(([id])=>!old||comparable(id)).map(([id,title])=>{
+ const set=list.filter(r=>r.scene===id);
+ const ratio=set.length===2?set[1].fps/set[0].fps:null;
+ return '<article><span>'+title+'</span><div>'+set.map(r=>'<div class="bar '+r.backend+'"><i style="width:'+r[key]*74/max+'%"></i>'+fmt(r[key],3)+'</div>').join('')+'</div><strong class="'+(ratio>=1?'GPU':'Canvas')+'">'+(ratio?fmt(ratio)+'×':'')+'</strong></article>';
+ }).join('');
+ el('rows').innerHTML=list.map(r=>'<tr><td>'+names[r.scene]+'</td><td class="'+r.backend+'">'+(old&&r.backend==='Canvas'?'GPU oud':r.backend)+'</td>'+['draw_calls','fps','low','ms','p99','cpu_pct','rss_mb','gpu_pct','vram_mb'].map(k=>'<td>'+fmt(r[k],3)+'</td>').join('')+'</tr>').join('');
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=update);update();
+</script></html>

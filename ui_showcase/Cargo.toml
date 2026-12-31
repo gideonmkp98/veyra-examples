@@ -5,4 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
-veyra = { path = "../../veyra" }
+veyra = { path = "../../veyra", features = ["gpu"] }
+wgpu = "26"

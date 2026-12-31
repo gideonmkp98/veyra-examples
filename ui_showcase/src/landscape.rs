@@ -1,4 +1,4 @@
-use veyra::{Canvas, Color};
+use veyra::{Color, Renderer};
 
 pub const PALETTES: [(&str, [u32; 4]); 6] = [
     ("Schemer", [0x272356, 0x9665ba, 0xffac89, 0x151932]),
@@ -9,7 +9,7 @@ pub const PALETTES: [(&str, [u32; 4]); 6] = [
     ("Mist", [0x374460, 0x8397b3, 0xe8edfa, 0x242b3f]),
 ];
 
-pub fn draw(c: &mut Canvas, palette: usize, altitude: f32, stars: bool) {
+pub fn draw(c: &mut (impl Renderer + ?Sized), palette: usize, altitude: f32, stars: bool) {
     let [sky, mid, glow, shadow] = PALETTES[palette].1.map(Color::hex);
     let moon = Color::hex(0xffefd0);
     for row in 0..128 {

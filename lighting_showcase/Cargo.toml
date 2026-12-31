@@ -1,0 +1,9 @@
+[package]
+name = "lighting_showcase"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+veyra = { path = "../../veyra", features = ["gpu"] }
+wgpu = "26"

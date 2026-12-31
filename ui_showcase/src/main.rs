@@ -1,8 +1,9 @@
 mod landscape;
 
 use veyra::{
-    Canvas, Color, FontStore, Game, Input, Key, PixelViewport, Rect, ScaleMode, ScrollState,
-    TextEdit, TextStyle, Ui, UiControl, UiLayout, UiTheme, Vec2, WindowConfig, run_game,
+    ActiveBackend, Color, FontStore, Input, Key, PixelViewport, Rect, RenderBackend, RenderFrame,
+    RenderGame, Renderer, ScaleMode, ScrollState, TextEdit, TextStyle, Ui, UiControl, UiLayout,
+    UiTheme, Vec2, WindowConfig, run_render_game,
 };
 
 const WIDTH: usize = 576;
@@ -17,7 +18,6 @@ const CONFIRM: UiControl = UiControl::new(7, Rect::new(294., 202., 128., 30.));
 struct Studio {
     ui: Ui,
     fonts: FontStore,
-    frame: Canvas,
     view: PixelViewport,
     name: TextEdit,
     palette: usize,
@@ -27,15 +27,16 @@ struct Studio {
     dialog: bool,
     scroll: ScrollState,
     time: f32,
+    once: bool,
+    rendered_once: bool,
 }
 
 impl Studio {
-    fn new() -> Self {
+    fn new(once: bool) -> Self {
         Self {
             ui: Ui::new(),
             fonts: FontStore::default(),
-            frame: Canvas::new(WIDTH, HEIGHT),
-            view: PixelViewport::new(WIDTH, HEIGHT, WIDTH * 2, HEIGHT * 2),
+            view: PixelViewport::with_mode(WIDTH, HEIGHT, WIDTH * 2, HEIGHT * 2, ScaleMode::Fit),
             name: TextEdit::new("Nachtmeer", 18),
             palette: 0,
             altitude: 0.65,
@@ -44,6 +45,8 @@ impl Studio {
             dialog: false,
             scroll: ScrollState::new(),
             time: 0.,
+            once,
+            rendered_once: false,
         }
     }
 
@@ -68,11 +71,10 @@ impl Studio {
         })
     }
 
-    fn paint(&mut self) {
+    fn paint(&mut self, c: &mut (impl Renderer + ?Sized)) {
         let ui = &self.ui;
         let t = ui.theme;
         let swatches = self.swatches();
-        let c = &mut self.frame;
         c.clear(t.background);
         for (i, h) in [10., 20., 14.].into_iter().enumerate() {
             c.fill_rect(16. + i as f32 * 6., 35. - h, 4., h, t.accent);
@@ -145,9 +147,19 @@ impl Studio {
     }
 }
 
-impl Game for Studio {
-    fn window_changed(&mut self, w: u32, h: u32, _: bool) {
-        self.view = PixelViewport::with_mode(WIDTH, HEIGHT, w as usize, h as usize, ScaleMode::Fit);
+impl RenderGame for Studio {
+    fn backend_ready(&mut self, backend: &ActiveBackend) {
+        if self.once {
+            println!("{backend}");
+        }
+    }
+
+    fn clear_color(&self) -> Option<Color> {
+        Some(self.ui.theme.background)
+    }
+
+    fn viewport_changed(&mut self, viewport: PixelViewport, _: bool) {
+        self.view = viewport;
     }
 
     fn update(&mut self, dt: f32, input: &Input) {
@@ -206,27 +218,82 @@ impl Game for Studio {
         }
     }
 
-    fn draw(&mut self, canvas: &mut Canvas) {
-        self.paint();
-        self.frame
-            .present_to_with_mode(canvas, Color::BLACK, ScaleMode::Fit);
+    fn render(&mut self, frame: &mut RenderFrame<'_>) {
+        self.paint(frame);
+        self.rendered_once = true;
+    }
+
+    fn exit_requested(&self) -> bool {
+        self.once && self.rendered_once
+    }
+}
+
+fn parse_args() -> Result<(RenderBackend, bool), String> {
+    let mut backend = RenderBackend::Auto;
+    let mut once = false;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--once" => once = true,
+            "--backend" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| "--backend verwacht auto, gpu of canvas".to_string())?;
+                backend = parse_backend(&v)?;
+            }
+            _ if arg.starts_with("--backend=") => {
+                backend = parse_backend(&arg["--backend=".len()..])?;
+            }
+            other => {
+                return Err(format!(
+                    "Onbekende optie `{other}` (gebruik --once of --backend auto|gpu|canvas)"
+                ));
+            }
+        }
+    }
+    Ok((backend, once))
+}
+
+fn parse_backend(v: &str) -> Result<RenderBackend, String> {
+    match v {
+        "auto" => Ok(RenderBackend::Auto),
+        "gpu" => Ok(RenderBackend::Gpu),
+        "canvas" | "software" => Ok(RenderBackend::Canvas),
+        _ => Err(format!("Ongeldige backend `{v}` (kies auto, gpu of canvas)")),
     }
 }
 
 fn main() {
-    run_game(
-        WindowConfig::new("Veyra | UI Showcase", 1152, 720).with_close_on_escape(false),
-        Studio::new(),
-    );
+    let (backend, once) = match parse_args() {
+        Ok(parsed) => parsed,
+        Err(err) => {
+            eprintln!("{err}");
+            std::process::exit(2);
+        }
+    };
+    let config = WindowConfig::new("Veyra | UI Showcase", 1152, 720)
+        .with_logical_size(WIDTH as u32, HEIGHT as u32)
+        .with_scale_mode(ScaleMode::Fit)
+        .with_border_color(Color::BLACK)
+        .with_target_fps(if once { None } else { Some(60) })
+        .with_close_on_escape(false)
+        .with_backend(backend);
+
+    if let Err(err) = run_render_game(config, Studio::new(once)) {
+        eprintln!("{err}");
+        std::process::exit(1);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use veyra::{Canvas, GpuRenderer, gpu::request_adapter};
 
     #[test]
     fn both_themes_render_and_the_dialog_covers_settings() {
-        let mut game = Studio::new();
+        let mut game = Studio::new(false);
+        let mut frame = Canvas::new(WIDTH, HEIGHT);
         for light in [false, true] {
             game.light = light;
             game.ui.set_theme(if light {
@@ -235,14 +302,14 @@ mod tests {
                 UiTheme::dark()
             });
             game.dialog = false;
-            game.paint();
-            assert_eq!(game.frame.pixels[0], game.ui.theme.background.to_rgb_u32());
-            let preview = game.frame.pixels[70 * WIDTH + 50];
+            game.paint(&mut frame);
+            assert_eq!(frame.pixels[0], game.ui.theme.background.to_rgb_u32());
+            let preview = frame.pixels[70 * WIDTH + 50];
             game.dialog = true;
-            game.paint();
-            assert_ne!(game.frame.pixels[70 * WIDTH + 50], preview);
+            game.paint(&mut frame);
+            assert_ne!(frame.pixels[70 * WIDTH + 50], preview);
             assert_eq!(
-                game.frame.pixels[150 * WIDTH + 160],
+                frame.pixels[150 * WIDTH + 160],
                 game.ui.theme.panel.to_rgb_u32()
             );
         }
@@ -250,10 +317,55 @@ mod tests {
 
     #[test]
     fn scrolled_list_excludes_hidden_rows() {
-        let mut game = Studio::new();
+        let mut game = Studio::new(false);
         game.scroll.offset = CONTENT - LIST.h;
         let rows = game.swatches();
         assert!(!rows[0].bounds.intersects(LIST));
         assert_eq!(rows.last().unwrap().bounds.bottom(), LIST.bottom());
+    }
+
+    #[test]
+    fn studio_ui_matches_between_canvas_and_gpu_in_both_themes_and_dialog() {
+        let Ok(adapter) = request_adapter(&veyra::gpu::create_instance(), None) else {
+            eprintln!("Skipping GPU test: no compatible wgpu adapter");
+            return;
+        };
+        let mut gpu = GpuRenderer::try_new(
+            &adapter,
+            wgpu::TextureFormat::Rgba8Unorm,
+            WIDTH as u32,
+            HEIGHT as u32,
+            512,
+        )
+        .unwrap();
+
+        let mut studio_cpu = Studio::new(false);
+        studio_cpu.scroll.offset = 38.0;
+        studio_cpu.ui.set_focus(2); // focus TextEdit so caret & selection render
+        studio_cpu.name.select(0, 5);
+
+        for (light, dialog) in [(false, false), (true, false), (false, true)] {
+            studio_cpu.light = light;
+            studio_cpu.dialog = dialog;
+            studio_cpu.ui.set_theme(if light {
+                UiTheme::light()
+            } else {
+                UiTheme::dark()
+            });
+            let bg = studio_cpu.ui.theme.background;
+
+            let mut studio_gpu = Studio::new(false);
+            studio_gpu.scroll.offset = 38.0;
+            studio_gpu.ui.set_focus(2);
+            studio_gpu.name.select(0, 5);
+            studio_gpu.light = light;
+            studio_gpu.dialog = dialog;
+            studio_gpu.ui.set_theme(studio_cpu.ui.theme);
+
+            let mut canvas = Canvas::new(WIDTH, HEIGHT);
+            studio_cpu.paint(&mut canvas);
+            gpu.update(|b| studio_gpu.paint(b));
+            gpu.verify(&canvas, bg).unwrap();
+        }
     }
 }
