@@ -334,6 +334,7 @@ mod tests {
             eprintln!("Skipping GPU test: no compatible wgpu adapter");
             return;
         };
+        eprintln!("Lighting regression adapter: {:?}", adapter.get_info());
         let mut gpu = GpuRenderer::try_new(
             &adapter,
             wgpu::TextureFormat::Rgba8Unorm,
@@ -355,7 +356,7 @@ mod tests {
             let mut canvas = Canvas::new(WIDTH, HEIGHT);
             cpu_scene.paint(&mut canvas);
             gpu.update(|b| gpu_scene.paint(b));
-            gpu.verify(&canvas, Color::rgb(22, 25, 34)).unwrap();
+            eprintln!("Lighting Canvas vs GPU: max RGB delta {}", gpu.verify(&canvas, Color::rgb(22, 25, 34)).unwrap());
         }
     }
 }

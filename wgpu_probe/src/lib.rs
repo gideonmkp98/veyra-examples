@@ -80,6 +80,7 @@ pub fn checked(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> GpuRende
 #[ignore = "requires a wgpu adapter"]
 fn ordered_runs_match_canvas() {
     let adapter = adapter(None, &veyra::gpu::create_instance());
+    eprintln!("Probe regression adapter: {:?}", adapter.get_info());
     let mut gpu =
         GpuRenderer::try_new(&adapter, wgpu::TextureFormat::Rgba8Unorm, W, H, 1).unwrap();
     let mut assets = AssetStore::new(".");

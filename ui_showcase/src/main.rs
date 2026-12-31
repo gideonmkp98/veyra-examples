@@ -330,6 +330,7 @@ mod tests {
             eprintln!("Skipping GPU test: no compatible wgpu adapter");
             return;
         };
+        eprintln!("UI regression adapter: {:?}", adapter.get_info());
         let mut gpu = GpuRenderer::try_new(
             &adapter,
             wgpu::TextureFormat::Rgba8Unorm,
@@ -365,7 +366,7 @@ mod tests {
             let mut canvas = Canvas::new(WIDTH, HEIGHT);
             studio_cpu.paint(&mut canvas);
             gpu.update(|b| studio_gpu.paint(b));
-            gpu.verify(&canvas, bg).unwrap();
+            eprintln!("UI Canvas vs GPU: max RGB delta {}", gpu.verify(&canvas, bg).unwrap());
         }
     }
 }

@@ -489,6 +489,7 @@ mod tests {
             eprintln!("Skipping GPU test: no compatible wgpu adapter");
             return;
         };
+        eprintln!("Shader workshop regression adapter: {:?}", adapter.get_info());
         let mut gpu = GpuRenderer::try_new(
             &adapter,
             wgpu::TextureFormat::Rgba8Unorm,
