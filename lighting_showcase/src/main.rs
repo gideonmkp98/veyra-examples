@@ -128,7 +128,8 @@ impl Courtyard {
     fn paint(&mut self, target: &mut (impl Renderer + ?Sized)) {
         // 1. World geometry (floor tilemap + shadow-casting stone pillars + unlit brazier bases)
         target.clear(Color::rgb(22, 25, 34));
-        self.map.draw_with_camera(target, &self.assets, &self.camera);
+        self.map
+            .draw_with_camera(target, &self.assets, &self.camera);
         for &pillar in &PILLARS {
             let screen = self.camera.world_rect_to_screen(pillar);
             target.fill_bounds(screen, Color::rgb(138, 146, 166));
@@ -155,13 +156,8 @@ impl Courtyard {
                 Color::rgba(255, 220, 150, warm_alpha),
             ),
         ];
-        self.lighting.apply(
-            target,
-            Some(&self.camera),
-            ambient,
-            &lights,
-            &PILLARS,
-        );
+        self.lighting
+            .apply(target, Some(&self.camera), ambient, &lights, &PILLARS);
 
         // 3. Emissive lantern cores & live ParticleEmitter sparks (drawn after lighting so they glow & bloom!)
         for (pos, core) in [
@@ -231,8 +227,10 @@ impl RenderGame for Courtyard {
     fn update(&mut self, dt: f32, input: &Input) {
         let controls = Self::controls();
         self.ui.update_with_viewport(input, &controls, self.view);
-        self.ui.update_slider(controls[0], &mut self.evening, 0.0, 1.0);
-        self.ui.update_checkbox(controls[1], &mut self.bloom_enabled);
+        self.ui
+            .update_slider(controls[0], &mut self.evening, 0.0, 1.0);
+        self.ui
+            .update_checkbox(controls[1], &mut self.bloom_enabled);
         self.ui
             .update_slider(controls[2], &mut self.bloom_intensity, 0.0, 1.5);
 
@@ -298,7 +296,9 @@ fn parse_backend(v: &str) -> Result<RenderBackend, String> {
         "auto" => Ok(RenderBackend::Auto),
         "gpu" => Ok(RenderBackend::Gpu),
         "canvas" | "software" => Ok(RenderBackend::Canvas),
-        _ => Err(format!("Ongeldige backend `{v}` (kies auto, gpu of canvas)")),
+        _ => Err(format!(
+            "Ongeldige backend `{v}` (kies auto, gpu of canvas)"
+        )),
     }
 }
 
@@ -356,7 +356,10 @@ mod tests {
             let mut canvas = Canvas::new(WIDTH, HEIGHT);
             cpu_scene.paint(&mut canvas);
             gpu.update(|b| gpu_scene.paint(b));
-            eprintln!("Lighting Canvas vs GPU: max RGB delta {}", gpu.verify(&canvas, Color::rgb(22, 25, 34)).unwrap());
+            eprintln!(
+                "Lighting Canvas vs GPU: max RGB delta {}",
+                gpu.verify(&canvas, Color::rgb(22, 25, 34)).unwrap()
+            );
         }
     }
 }

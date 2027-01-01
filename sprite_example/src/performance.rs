@@ -53,7 +53,11 @@ impl Performance {
                     .with_flip_x(x < 1.),
             );
         }
-        frame.render_sprites(&assets.store, queue.sorted(), SpriteView::Offset(Vec2::ZERO));
+        frame.render_sprites(
+            &assets.store,
+            queue.sorted(),
+            SpriteView::Offset(Vec2::ZERO),
+        );
         let header = Rect::new(8., 8., size.x - 16., 54.);
         frame.fill_bounds(header, ui::DARK.with_alpha(245));
         frame.stroke_bounds(header, 1., ui::GOLD);

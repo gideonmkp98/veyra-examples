@@ -1,7 +1,7 @@
-use veyra::imgui;
 use crate::scene::Scene;
 use imgui::{Condition, Context, FontConfig, FontSource, StyleColor as S, Ui};
 use veyra::Canvas;
+use veyra::imgui;
 
 const TEAL: [f32; 4] = [0.35, 0.93, 0.81, 1.];
 const GOLD: [f32; 4] = [1., 0.74, 0.43, 1.];

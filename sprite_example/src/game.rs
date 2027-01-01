@@ -273,7 +273,11 @@ impl State {
                     2 => self.auto_run = !self.auto_run,
                     3 => self.minimap = !self.minimap,
                     4 => {
-                        let next = if self.strings.locale() == "nl" { "en" } else { "nl" };
+                        let next = if self.strings.locale() == "nl" {
+                            "en"
+                        } else {
+                            "nl"
+                        };
                         self.strings.set_locale(next);
                     }
                     5 => self.large_ui = !self.large_ui,

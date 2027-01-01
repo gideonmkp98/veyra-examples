@@ -133,7 +133,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("No profile directory. Use --profile PATH")?;
     let (game, config) = Clover::open(village, profile, fps)?;
     #[cfg(feature = "imgui")]
-    let (game,config) = (game.with_tools(),config.with_close_on_escape(false));
+    let (game, config) = (game.with_tools(), config.with_close_on_escape(false));
     run_game(config, game);
     Ok(())
 }

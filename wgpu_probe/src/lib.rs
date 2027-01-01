@@ -69,10 +69,7 @@ pub fn checked(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> GpuRende
     reference.render_sprites(&assets, commands.sorted(), view);
     gpu.update(|batch| batch.render_sprites(&assets, commands.sorted(), view));
     let worst = gpu.verify(&reference, BG).unwrap();
-    println!(
-        "Canvas vs GPU: {} pixels, max RGB delta {worst}",
-        W * H
-    );
+    println!("Canvas vs GPU: {} pixels, max RGB delta {worst}", W * H);
     gpu
 }
 
@@ -81,8 +78,7 @@ pub fn checked(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> GpuRende
 fn ordered_runs_match_canvas() {
     let adapter = adapter(None, &veyra::gpu::create_instance());
     eprintln!("Probe regression adapter: {:?}", adapter.get_info());
-    let mut gpu =
-        GpuRenderer::try_new(&adapter, wgpu::TextureFormat::Rgba8Unorm, W, H, 1).unwrap();
+    let mut gpu = GpuRenderer::try_new(&adapter, wgpu::TextureFormat::Rgba8Unorm, W, H, 1).unwrap();
     let mut assets = AssetStore::new(".");
     let mut make = |pixels| {
         let id = assets.insert_texture(Texture {

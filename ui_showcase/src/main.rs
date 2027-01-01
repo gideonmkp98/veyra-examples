@@ -259,7 +259,9 @@ fn parse_backend(v: &str) -> Result<RenderBackend, String> {
         "auto" => Ok(RenderBackend::Auto),
         "gpu" => Ok(RenderBackend::Gpu),
         "canvas" | "software" => Ok(RenderBackend::Canvas),
-        _ => Err(format!("Ongeldige backend `{v}` (kies auto, gpu of canvas)")),
+        _ => Err(format!(
+            "Ongeldige backend `{v}` (kies auto, gpu of canvas)"
+        )),
     }
 }
 
@@ -366,7 +368,10 @@ mod tests {
             let mut canvas = Canvas::new(WIDTH, HEIGHT);
             studio_cpu.paint(&mut canvas);
             gpu.update(|b| studio_gpu.paint(b));
-            eprintln!("UI Canvas vs GPU: max RGB delta {}", gpu.verify(&canvas, bg).unwrap());
+            eprintln!(
+                "UI Canvas vs GPU: max RGB delta {}",
+                gpu.verify(&canvas, bg).unwrap()
+            );
         }
     }
 }

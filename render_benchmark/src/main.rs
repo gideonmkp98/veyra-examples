@@ -137,7 +137,8 @@ fn main() {
     }
     assert!(frames > 0);
     let adapter = (!cpu_only).then(|| {
-        request_adapter(&veyra::gpu::create_instance(), None).expect("No compatible graphics adapter")
+        request_adapter(&veyra::gpu::create_instance(), None)
+            .expect("No compatible graphics adapter")
     });
     let name = adapter
         .as_ref()

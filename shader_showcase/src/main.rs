@@ -348,7 +348,13 @@ impl ShaderWorkshop {
         }
 
         // Crisp in-engine HUD bar drawn AFTER post-processing
-        target.fill_rect(0.0, 296.0, LOGICAL_W as f32, 24.0, Color::rgba(10, 14, 22, 225));
+        target.fill_rect(
+            0.0,
+            296.0,
+            LOGICAL_W as f32,
+            24.0,
+            Color::rgba(10, 14, 22, 225),
+        );
         target.draw_text_styled(
             "F1 Devtools   V Schermfilter   SPATIE Pauze",
             Vec2::new(12.0, 304.0),
@@ -453,7 +459,9 @@ fn parse_backend(v: &str) -> Result<RenderBackend, String> {
         "auto" => Ok(RenderBackend::Auto),
         "gpu" => Ok(RenderBackend::Gpu),
         "canvas" | "software" => Ok(RenderBackend::Canvas),
-        _ => Err(format!("Ongeldige backend `{v}` (kies auto, gpu of canvas)")),
+        _ => Err(format!(
+            "Ongeldige backend `{v}` (kies auto, gpu of canvas)"
+        )),
     }
 }
 
@@ -489,7 +497,10 @@ mod tests {
             eprintln!("Skipping GPU test: no compatible wgpu adapter");
             return;
         };
-        eprintln!("Shader workshop regression adapter: {:?}", adapter.get_info());
+        eprintln!(
+            "Shader workshop regression adapter: {:?}",
+            adapter.get_info()
+        );
         let mut gpu = GpuRenderer::try_new(
             &adapter,
             wgpu::TextureFormat::Rgba8Unorm,

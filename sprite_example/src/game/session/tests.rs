@@ -157,7 +157,10 @@ fn preferences_restore_window_keys_and_gameplay() {
         assert_eq!(prefs.options.music_volume, 0.25);
         assert_eq!(
             s.game.actions.bindings(controls::Action::Interact),
-            [veyra::Binding::Key(Key::R), veyra::GamepadButton::South.into()]
+            [
+                veyra::Binding::Key(Key::R),
+                veyra::GamepadButton::South.into()
+            ]
         );
         assert_eq!(game.take_window_requests().fullscreen, Some(true));
     });
@@ -172,7 +175,15 @@ fn menu_language_and_size_survive_loading_another_slot() {
         let v = &mut s.game;
         v.state.menu = Some(4);
         for select in [0, 1] {
-            v.state.tick(0., Controls { select, toggle: true, ..Default::default() }, &v.world);
+            v.state.tick(
+                0.,
+                Controls {
+                    select,
+                    toggle: true,
+                    ..Default::default()
+                },
+                &v.world,
+            );
         }
         assert_eq!(v.state.strings.text("START GAME"), "START SPEL");
         assert!(v.state.large_ui);

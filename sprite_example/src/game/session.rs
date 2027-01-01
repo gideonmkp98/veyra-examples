@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use veyra::{
     Key, Scene, SceneAction, SceneStack, Timer, Transition, Ui, WindowConfig, WindowRequests,
 };
+mod debug;
 pub(super) mod panels;
 mod profile;
-mod debug;
 #[cfg(feature = "imgui")]
 mod tools;
 use panels::Panel;
