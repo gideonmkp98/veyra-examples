@@ -1,0 +1,12 @@
+[package]
+name = "cozy_farm_3d"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+veyra = { path = "../../veyra", features = ["gpu"] }
+
+[dev-dependencies]
+png = "0.18"
+wgpu = "26"

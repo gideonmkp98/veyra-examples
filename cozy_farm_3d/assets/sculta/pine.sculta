@@ -1,0 +1,5 @@
+# Pine tree in three tiers, with a warm exposed trunk.
+trunk = cyl(0.12, 0.92, segs=6, z0=0) | mat("bark", color=(0.49,0.32,0.22))
+bottom = cone(0.77,0.15,0.88,segs=7,z0=0.65) | mat("forest", color=(0.32,0.52,0.37))
+middle = cone(0.62,0.12,0.83,segs=7,z0=1.08) | mat("moss", color=(0.42,0.62,0.42))
+top = cone(0.44,0,0.88,segs=7,z0=1.55) | mat("sage", color=(0.55,0.70,0.43))

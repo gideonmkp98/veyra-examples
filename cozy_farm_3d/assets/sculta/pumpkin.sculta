@@ -1,0 +1,5 @@
+# Harvest-ready pumpkin with three faceted lobes and its stem.
+center = ellipsoid(0.29,0.26,0.23,at=(0,0,0.24)) | mat("pumpkin",color=(0.95,0.48,0.17))
+left = ellipsoid(0.19,0.23,0.20,at=(-0.16,0,0.22)) | mat("ochre",color=(0.90,0.39,0.13))
+right = inst(left,at=(0.32,0,0), name="right")
+stem = cyl(0.045,0.16,segs=6,z0=0.43) | mat("stem",color=(0.38,0.50,0.25))

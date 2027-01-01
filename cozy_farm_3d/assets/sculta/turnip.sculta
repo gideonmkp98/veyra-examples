@@ -1,0 +1,5 @@
+# Turnip bulb with a cream root, pink shoulders and upright leaves.
+root = icosphere(1,subdiv=1) | scale(0.20,0.19,0.22) | move(0,0,0.22) | mat("cream root",color=(0.96,0.86,0.72))
+shoulder = icosphere(1,subdiv=1) | scale(0.19,0.18,0.135) | move(0,0,0.34) | mat("pink shoulder",color=(0.82,0.47,0.65))
+leaf_l = icosphere(1,subdiv=1) | scale(0.075,0.055,0.19) | rot(0,-29,0) | move(-0.09,0,0.55) | mat("leaf",color=(0.43,0.66,0.37))
+leaf_r = icosphere(1,subdiv=1) | scale(0.070,0.052,0.17) | rot(0,28,0) | move(0.08,0,0.54) | mat("new leaf",color=(0.53,0.72,0.37))
